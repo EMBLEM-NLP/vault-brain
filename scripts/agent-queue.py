@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -15,7 +16,43 @@ def output(*cmd):
     return subprocess.check_output(cmd, text=True).strip()
 
 
-def plan(rows, root):
+def read_issues(endpoint=f'repos/{REPO}/issues?state=all&per_page=100'):
+    lines = output('gh', 'api', '--paginate',
+                   endpoint,
+                   '--jq', '.[] | select(.pull_request == null) | '
+                   '{number,title,state,state_reason,assignees} | @json')
+    rows = []
+    seen = set()
+    for line in lines.splitlines():
+        row = json.loads(line)
+        number = row['number']
+        if number not in TASKS:
+            continue
+        if (number in seen or row.get('state') not in ('open', 'closed')
+                or not isinstance(row.get('assignees'), list)
+                or not isinstance(row.get('title'), str)):
+            raise ValueError(f'Inconsistent issue data for #{number}. Refresh before running.')
+        seen.add(number)
+        rows.append(row)
+    if not rows:
+        raise ValueError('No reviewed issues in the REST response')
+    return rows
+
+
+def open_reviews():
+    """Honor explicit, same-repo references in open PRs, including drafts."""
+    lines = output('gh', 'api', '--paginate', f'repos/{REPO}/pulls?state=open&per_page=100',
+                   '--jq', '.[] | {number,body} | @json')
+    links = {}
+    for line in lines.splitlines():
+        pr = json.loads(line)
+        for issue in re.findall(r'(?im)^\s*(?:refs?|fixes|closes|resolves)\s+#(\d+)\b',
+                                pr['body'] or ''):
+            links[int(issue)] = pr['number']
+    return links
+
+
+def plan(rows, root, reviews=None):
     issues = {r['number']: r for r in rows}
     def status(n):
         row = issues.get(n)
@@ -24,6 +61,8 @@ def plan(rows, root):
             return 'review scope'
         if row['state'] != 'open':
             return 'closed'
+        if reviews and n in reviews:
+            return f"in review PR #{reviews[n]}"
         if row.get('assignees'):
             return 'assigned'
         if (root / str(n)).exists():
@@ -77,12 +116,8 @@ def main():
     parser.add_argument('--jobs', type=int, choices=[1, 2, 3], default=1)
     args = parser.parse_args()
     root = Path(output('git', 'rev-parse', '--git-common-dir')).resolve() / 'vault-workers'
-    lines = output('gh', 'api', '--paginate',
-                   f'repos/{REPO}/issues?state=all&per_page=100',
-                   '--jq', '.[] | select(.pull_request == null) | '
-                   '{number,title,state,state_reason,assignees} | @json')
-    rows = [json.loads(line) for line in lines.splitlines()]
-    queue = plan(rows, root)
+    rows = read_issues()
+    queue = plan(rows, root, open_reviews())
     for n, status in queue.items():
         print(f'#{n} {status} | {TASKS[n][0]}')
     if not args.run:
@@ -91,6 +126,10 @@ def main():
         parser.error('select unique ready tasks only')
     if output('gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner') != REPO:
         parser.error('unexpected repository')
+    # Recheck after repository validation before reserving a batch.
+    fresh = plan(read_issues(), root, open_reviews())
+    if any(fresh[n] != 'ready' for n in args.run):
+        parser.error('issue eligibility changed during dispatch')
     sha = output('git', 'rev-parse', 'HEAD')
     print('Review results under', root, flush=True)
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
