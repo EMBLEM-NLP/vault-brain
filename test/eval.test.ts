@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { createSchema, indexVault } from '../src/db.js';
@@ -84,3 +85,78 @@ test('eval: vendor vault meets the retrieval baseline (FTS + in-memory)', { skip
   );
 });
 
+
+test('eval: exact heading and no-answer controls use separate denominators', async () => {
+  const model = await loadVault(SAMPLE_VAULT);
+  const queries: GoldenQuery[] = JSON.parse(
+    readFileSync(path.join(ROOT, 'examples/golden-sections.json'), 'utf8'),
+  );
+  const db = new Database(':memory:');
+  try {
+    createSchema(db);
+    indexVault(model, db);
+    for (const backend of [undefined, db]) {
+      const report = evalVault(
+        model,
+        backend,
+        [...queries, { query: 'syntax', expected_ids: [], no_answer: true }],
+        { sections: true },
+      );
+      assert.equal(report.results[1].rejected, true);
+      assert.equal(report.results[2].rejected, false);
+      assert.equal(report.rejection_rate, 0.5);
+      assert.equal(report.mean_recall, 1);
+      assert.equal(report.mean_mrr, 1);
+    }
+  } finally {
+    db.close();
+  }
+  assert.throws(() => evalVault(model, undefined, [{ ...queries[0], no_answer: true }]));
+  assert.throws(() => evalVault(model, undefined, [{ ...queries[1], k: 0 }]));
+});
+
+test('eval: CommonMark duplicate basenames and missing anchors require exact targets', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'eval-sections-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, '.brain'));
+  const { manifest } = await loadVault(SAMPLE_VAULT);
+  writeFileSync(
+    path.join(dir, '.brain/manifest.yaml'),
+    JSON.stringify({
+      ...manifest,
+      links: { ...manifest.links, style: 'commonmark' },
+    }),
+  );
+  for (const side of ['left', 'right']) {
+    mkdirSync(path.join(dir, side));
+    writeFileSync(path.join(dir, side, 'Output.md'), `## Alignment\n${side}projector`);
+  }
+  writeFileSync(
+    path.join(dir, 'Guide.md'),
+    '## Setup\nConfigure [screen](right/Output.md#alignment "parent")',
+  );
+  const model = await loadVault(dir);
+  const query = { query: 'rightprojector', expected_ids: ['right/Output'] };
+  const report = evalVault(
+    model,
+    undefined,
+    [
+      { ...query, expected_section_ids: ['right/Output#alignment'] },
+      { ...query, expected_section_ids: ['left/Output#alignment'] },
+      { ...query, expected_section_ids: ['right/Output#missing'] },
+      {
+        query: 'configure',
+        expected_ids: ['Guide'],
+        expected_section_ids: ['Guide#setup'],
+        expected_parent: 'right/Output',
+      },
+    ],
+    { sections: true },
+  );
+  assert.deepEqual(
+    report.results.map((r) => r.recall_at_k),
+    [1, 0, 0, 1],
+  );
+  assert.equal(report.mean_mrr, 0.5);
+  assert.equal(report.enrichment_rate, 1);
+});
