@@ -1,4 +1,7 @@
 // Run from the repository root after npm ci: node scripts/benchmark-runtime.mjs
+import console from 'node:console';
+import { performance } from 'node:perf_hooks';
+import process from 'node:process';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
