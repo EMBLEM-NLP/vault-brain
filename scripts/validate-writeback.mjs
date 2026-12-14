@@ -78,6 +78,28 @@ retrieval: { chunk: by-heading }
   index();
   await connect();
 
+  const discovered = await client.listTools();
+  if (!discovered.tools.some((tool) => tool.name === 'write_note')) {
+    let denied = false;
+    try {
+      const reply = await client.callTool({
+        name: 'write_note',
+        arguments: { type: 'note', title: 'Fixture Append', body: overlay },
+      });
+      denied = reply.isError === true;
+    } catch {
+      denied = true;
+    }
+    assert.ok(denied, 'Unregistered write tool must be denied');
+    assert.equal(await readFile(seed, 'utf8'), contents);
+    assert.deepEqual(await readdir(notes), ['seed-note.md']);
+    assert.deepEqual((await call('search_sections', { query: overlay })).body, []);
+    result.defaultReadOnly = true;
+    result.denialSignaledAsMcpError = true;
+    result.writePathChecks = 'BLOCKED: no authorized MCP write path';
+    result.expansionGate = 'BLOCKED: authorized write-back controls not established';
+    process.exitCode = 1;
+  } else {
   const invalid = await call('write_note', {
     type: 'not-a-note',
     title: 'Not approved',
@@ -144,6 +166,7 @@ retrieval: { chunk: by-heading }
   result.expansionGate =
     'BLOCKED: per-caller authorization and review/rollback guarantees not established';
   process.exitCode = 1;
+  }
 } catch (error) {
   result.expansionGate = 'COULD NOT CHECK: operational test did not finish';
   result.error = String(error);
