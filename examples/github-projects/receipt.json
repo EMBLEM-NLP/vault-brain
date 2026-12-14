@@ -1,0 +1,121 @@
+{
+  "index": "Indexed 27 notes (27 updated, 0 removed), 28 links from <vault>",
+  "node": "v22.24.0",
+  "method": "MCP stdio search",
+  "k": 3,
+  "checks": [
+    {
+      "query": "issue type",
+      "expected": "issue-types",
+      "ids": [
+        "issue-types",
+        "rest-types",
+        "editing-an-issue"
+      ],
+      "pass": true
+    },
+    {
+      "query": "hierarchy",
+      "expected": "adding-sub-issues",
+      "ids": [
+        "adding-sub-issues"
+      ],
+      "pass": true
+    },
+    {
+      "query": "sorting",
+      "expected": "table",
+      "ids": [
+        "table",
+        "managing-your-views",
+        "about-issue-fields"
+      ],
+      "pass": true
+    },
+    {
+      "query": "single-select-option-id",
+      "expected": "cli",
+      "ids": [
+        "cli",
+        "graphql",
+        "rest-subissues"
+      ],
+      "pass": true
+    },
+    {
+      "query": "add sub-issue",
+      "expected": "adding-sub-issues",
+      "ids": [
+        "adding-sub-issues",
+        "about-parent-issue-and-sub-issue-progress-fields",
+        "quickstart"
+      ],
+      "pass": true
+    },
+    {
+      "query": "sub_issue_id",
+      "expected": "rest-subissues",
+      "ids": [
+        "rest-subissues",
+        "rest-issues",
+        "graphql"
+      ],
+      "pass": true
+    },
+    {
+      "query": "updateProjectV2ItemFieldValue",
+      "expected": "graphql",
+      "ids": [
+        "graphql"
+      ],
+      "pass": true
+    },
+    {
+      "query": "octokit",
+      "expected": "sdk",
+      "ids": [
+        "sdk"
+      ],
+      "pass": true
+    },
+    {
+      "query": "parent issue",
+      "expected": "about-parent-issue-and-sub-issue-progress-fields",
+      "ids": [
+        "adding-sub-issues",
+        "about-parent-issue-and-sub-issue-progress-fields",
+        "editing-an-issue"
+      ],
+      "pass": true
+    }
+  ],
+  "sha256": {
+    "changing-the-layout-of-a-view": "58199702c1bb83c5f740d2f7785b3b455805e8daea7c5b7aa3c9da1b6b297935",
+    "managing-your-views": "a738fa44604c0dcba059688c997c7c2e102c3209c9a4c8121bac061598be3d14",
+    "about-issue-fields": "8aea0436e62d036e0b1af94783d5bcf572d0351b9a6ffc6bcd1b453774bfbcff",
+    "assigning-issues-and-pull-requests-to-other-github-users": "d50fbbb439b37a8aec6aab9225f4887d5f4580fe3dba368811a6d702362a07db",
+    "linking-a-pull-request-to-an-issue": "2a2de7fc85cb3e8435c34e0987fc3d101addb367503784c6107678b2ffdf83c9",
+    "creating-an-issue": "852a145312edbbb458a848051bd47b1ff98dbb0aee5baa76f0cc0a1694fd4967",
+    "using-the-built-in-automations": "ce80b243fa69f4eea062e1234367016773238f5ba9b2aee1132bfe2b720c4973",
+    "planning-and-tracking-work-for-your-team-or-project": "c76b98f4b9ced259d872c29635c84742f40ac987228bdaf8b8fb877af40800fe",
+    "closing-an-issue": "6e4e1c781ae71c4d33df842908d9c96cf9683f7a96e4e7b245abb4437cd4c4cb",
+    "quickstart": "eaa04afbecfceb5179b4b4aa777cbea73576f6a643a23ac183adf28f53a1ea42",
+    "adding-sub-issues": "4e04b4d27a39f42712b54350716c1a74a93dd19ff2d571ee6867f7a0a7f08536",
+    "managing-issue-fields": "7c4df7e9868bb09bdc6155552ca8a68604ec67c615da0ba1fab664edac26dc79",
+    "about-parent-issue-and-sub-issue-progress-fields": "405df7887458bb6242f4839ac017c2ff26330f769030b38bf3355116e3a22052",
+    "creating-issue-dependencies": "8ff887fa0c9dd76ee5c45234080193101936f4a334771077e192bf88b87442fa",
+    "editing-an-issue": "219faa18bccb65b2f542f13c2691d0795f30e459c52991610b7264ad49ea671d",
+    "about-issue-statuses": "63cdae9fa5c24b8fbe0f13b619af43ce637e1e964206ca8eb12bce283fd77d9b",
+    "creating-a-branch-for-an-issue": "9679c53d82f46d8ff927613b7cb54319db2e2cd884d3b6d091f4f84cbd8fad05",
+    "viewing-all-of-your-issues-and-pull-requests": "bbc0ddfdc5226702a4ca4cac865e86a4c5a6c508d5e328a9b904a8574bd61fca",
+    "adding-and-managing-issue-fields": "04e167a80e54c87872816b44a2412d4bd259f7977929035415bea153c075095b",
+    "issue-types": "c90a755adbeac0547f872b1cb3668a96afa0084c746efa280e84f2e27a5c7b75",
+    "rest-types": "8ebffd5dea6525b2501962863ae79d6843854677ac0f4d515b04006c1c1a7dee",
+    "rest-subissues": "3edf0ee664725c0c3cb8acba036713226239cdb18091a2b5665dba896f1fdf28",
+    "rest-issues": "4c504b4bddd37ef8d40b8726242e0d1a6f50a5f57df3107c10ba76c8575e0d48",
+    "table": "c5934d4365025ce6cafe0dcb61c540069bc3baa60880e540e0915f0f4d5ab47c",
+    "graphql": "6da12a7632b8639ed83a132682508d03167ab21a2cd4286af9360177a79a595c",
+    "cli": "14f5c631e1b5b31aab57c03de7f1155c01205c26482256faebe1194e9684321b",
+    "sdk": "4dad37757227ecaa47aaf749235680a6d46b8cb0340f59b417b6d0c14fa582dd"
+  }
+}
