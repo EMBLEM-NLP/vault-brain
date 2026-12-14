@@ -36,7 +36,7 @@ async function connect() {
   client = new Client({ name: 'writeback-gate', version: '1.0.0' });
   transport = new StdioClientTransport({
     command: process.execPath,
-    args: args('serve'),
+    args: [...args('serve'), '--allow-writes'],
     cwd: sandbox,
     stderr: 'pipe',
   });

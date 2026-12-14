@@ -21,25 +21,28 @@ The sample is included; it needs no credentials and no submodules. Public CI ver
 
 ### Connect an MCP client
 
-> **Write access:** The server always exposes `write_note` and writes with the
-> permissions of the account running it. It has no built-in read-only mode or
-> per-caller write controls. For this walkthrough, serve the bundled sample or a
-> disposable copy, not your canonical vault.
+> **Read-only by default:** `serve` does not expose `write_note` or open the
+> vault’s on-disk SQLite index. It searches in memory; use `--read-only` to make
+> this explicit. This is an MCP process setting, not an operating-system sandbox
+> or a restriction on other commands such as `index`.
+>
+> Enable writes only on a disposable copy with `serve <vault-root> --allow-writes`.
+> The process uses the host account’s permissions, not per-caller authorization.
+> A repeated title can still overwrite a note in that mode.
 
 After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
 
 ```sh
 ROOT="$(pwd -P)" # run from the vault-brain checkout
 claude mcp add vault-brain -- node --import "$ROOT/node_modules/tsx/dist/loader.mjs" \
-  "$ROOT/src/cli.ts" serve "$ROOT/examples/sample-vault"
+  "$ROOT/src/cli.ts" serve "$ROOT/examples/sample-vault" --read-only
 ```
 
 In another MCP client, use `node` as the command and the same arguments. If the client cannot find Node, give it the absolute path to the Node executable. Confirm startup with `list_vaults`, then try `search_with_context` for “store a preset” and open the resulting note with `get_note`.
 
 ### Verify a heading citation
 
-Run this from the checkout after the Quick Start (which indexes the bundled
-sample). The checker finds the sample's **Syntax** section through MCP, compares
+Run this from the checkout with the bundled sample. The checker finds the sample's **Syntax** section through MCP, compares
 it with the source, and checks that a missing anchor and unrelated search return
 no false citation:
 
@@ -70,7 +73,7 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                                                                                  |
 | Graph      | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter                                                   |
-| Write-back | `write_note` writes into the configured vault. Use a disposable or backed-up vault for this alpha; a repeated title can overwrite the same generated filename. |
+| Write-back | `write_note` is available only with `--allow-writes`. Use a disposable vault; a repeated title can overwrite the same generated filename. |
 | Runtime    | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process                                                        |
 | Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth                                                            |
 

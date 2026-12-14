@@ -6,7 +6,7 @@ Run from an installed checkout:
 node scripts/validate-writeback.mjs
 ```
 
-The script runs the shipped CLI and MCP stdio server against a disposable vault built in the OS temporary directory. It never accepts a real vault path. It checks that an invalid taxonomy type and an OS-denied write leave both notes and search unchanged, an authorized fixture write reaches disk and the SQLite index, a duplicate title does not silently replace an existing note, and an operator can restore the previous bytes and search results.
+The script runs the shipped CLI and MCP stdio server against a disposable vault built in the OS temporary directory and explicitly enables writes with `--allow-writes`. It never accepts a real vault path. It checks that an invalid taxonomy type and an OS-denied write leave both notes and search unchanged, an authorized fixture write reaches disk and the SQLite index, a duplicate title does not silently replace an existing note, and an operator can restore the previous bytes and search results.
 
 The rollback tested here is manual recovery: stop the server, restore the previous bytes from a trusted snapshot, remove the newly created file, rebuild or refresh the index, restart, then verify both the recovered note and search results. It is not a server capability, an audit receipt, or a substitute for transactional rollback.
 

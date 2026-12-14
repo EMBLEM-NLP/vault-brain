@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createSchema, indexVault } from '../src/db.js';
 import { loadVault } from '../src/vault.js';
@@ -12,12 +16,12 @@ import { buildServer } from '../src/mcp/server.js';
 const SAMPLE_VAULT = path.join(fileURLToPath(import.meta.url), '../../examples/sample-vault');
 
 /** Spin up the real MCP server over an in-memory transport and connect a client. */
-async function connect() {
+async function connect(allowWrites = false) {
   const model = await loadVault(SAMPLE_VAULT);
   const db = new Database(':memory:');
   createSchema(db);
   indexVault(model, db);
-  const server = buildServer(model, db);
+  const server = buildServer(model, db, { allowWrites });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const client = new Client({ name: 'test-client', version: '0.0.0' });
@@ -45,13 +49,23 @@ test('MCP: initialize handshake + tools/list exposes the documented tools', asyn
     'backlinks',
     'related',
     'relations',
-    'write_note',
     'list_vaults',
   ]) {
     assert.ok(names.has(expected), `tools/list missing ${expected}`);
   }
+  assert.ok(!names.has('write_note'));
   await client.close();
   db.close();
+});
+
+test('MCP: an explicit write opt-in exposes write_note', async (t) => {
+  const { client, db } = await connect(true);
+  t.after(async () => {
+    await client.close();
+    db.close();
+  });
+  const { tools } = await client.listTools();
+  assert.ok(tools.some(({ name }) => name === 'write_note'));
 });
 
 test('MCP: search tool returns structured hits over the protocol', async () => {
@@ -110,4 +124,79 @@ test('MCP: get_note fetches a note, and an unknown tool errors', async () => {
   assert.ok(errored, 'calling an unregistered tool should error');
   await client.close();
   db.close();
+});
+
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const cliArgs = [
+  '--import', path.join(repoRoot, 'node_modules/tsx/dist/loader.mjs'),
+  path.join(repoRoot, 'src/cli.ts'), 'serve',
+];
+
+async function snapshot(root: string) {
+  const files: Record<string, string> = {};
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    files[path.relative(root, file)] = (await readFile(file)).toString('base64');
+  }
+  return files;
+}
+
+test('CLI stdio: default and explicit read-only reject writes and leave the vault untouched', async (t) => {
+  const scratch = await mkdtemp(path.join(tmpdir(), 'vault-brain-readonly-'));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const root = path.join(scratch, 'vault copy');
+  await cp(SAMPLE_VAULT, root, { recursive: true, filter: (p) => !p.includes('vault-brain.sqlite') });
+  const beforeIndex = await snapshot(root);
+
+  async function assertReadOnly(args: string[]) {
+    const client = new Client({ name: 'read-only-stdio-test', version: '1.0.0' });
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [...cliArgs, root, ...args],
+      cwd: scratch,
+      stderr: 'pipe',
+    });
+    try {
+      await client.connect(transport, { timeout: 10_000 });
+      const { tools } = await client.listTools();
+      assert.ok(!tools.some(({ name }) => name === 'write_note'));
+      const getNote = parse(await client.callTool({
+        name: 'get_note', arguments: { id: 'key_keyword_store' },
+      }) as never) as { id: string };
+      assert.equal(getNote.id, 'key_keyword_store');
+      let rejected = false;
+      try {
+        const result = await client.callTool({
+          name: 'write_note',
+          arguments: { type: 'keyword', title: 'Store', body: 'Mutation canary' },
+        });
+        rejected = result.isError === true;
+      } catch (err) {
+        assert.match(String(err), /write_note|not found|unknown tool/i);
+        rejected = true;
+      }
+      assert.ok(rejected, 'the direct write call must be rejected');
+    } finally {
+      await client.close();
+      await transport.close();
+    }
+  }
+
+  await assertReadOnly([]);
+  assert.deepEqual(await snapshot(root), beforeIndex);
+  // Sentinel bytes prove that the read-only path ignores even a present disk index.
+  await writeFile(path.join(root, '.brain', 'vault-brain.sqlite'), 'deliberately not a database');
+  const withIndex = await snapshot(root);
+  await assertReadOnly(['--read-only']);
+  assert.deepEqual(await snapshot(root), withIndex);
+
+  for (const flags of [['--read-only', '--allow-writes'], ['--allow-write']]) {
+    const result = spawnSync(process.execPath, [...cliArgs, root, ...flags], {
+      cwd: scratch, encoding: 'utf8', timeout: 10_000,
+    });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /usage: brain serve/);
+  }
+  assert.deepEqual(await snapshot(root), withIndex);
 });

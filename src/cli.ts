@@ -48,14 +48,27 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'serve') {
-    const root = rest[0] ?? '.';
+    const roots = rest.filter((arg) => !arg.startsWith('-'));
+    const flags = rest.filter((arg) => arg.startsWith('-'));
+    if (
+      roots.length > 1 || flags.length > 1 ||
+      flags.some((flag) => flag !== '--read-only' && flag !== '--allow-writes')
+    ) {
+      console.error('usage: brain serve [vault-root] [--read-only | --allow-writes]');
+      process.exit(2);
+    }
+    const root = roots[0] ?? '.';
+    const allowWrites = flags[0] === '--allow-writes';
     const model = await loadVault(root);
     const dbPath = path.join(root, '.brain', 'vault-brain.sqlite');
-    const db = existsSync(dbPath) ? openDb(root) : undefined;
-    const server = buildServer(model, db);
+    // Opening the disk index with openDb may create schema and WAL sidecars.
+    // Read-only sessions never open it, even when one already exists.
+    const db = allowWrites && existsSync(dbPath) ? openDb(root) : undefined;
+    const server = buildServer(model, db, { allowWrites });
     await server.connect(new StdioServerTransport());
+    const mode = allowWrites ? 'writes enabled' : 'read-only';
     console.error(
-      `vault-brain serving "${model.manifest.vault.name}" (${model.notes.length} notes, FTS: ${db ? 'on' : 'off'}) over stdio`,
+      `vault-brain serving "${model.manifest.vault.name}" (${model.notes.length} notes, ${mode}, FTS: ${db ? 'on' : 'off'}) over stdio`,
     );
     return;
   }

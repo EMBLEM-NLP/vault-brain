@@ -42,7 +42,11 @@ function enrich(model: VaultModel, query: string, hits: SearchHit[]): SearchHit[
 }
 
 /** Build an MCP server exposing the brain's tools over a loaded vault model. */
-export function buildServer(model: VaultModel, db?: Database.Database): McpServer {
+export function buildServer(
+  model: VaultModel,
+  db?: Database.Database,
+  { allowWrites = false }: { allowWrites?: boolean } = {},
+): McpServer {
   const server = new McpServer({ name: 'vault-brain', version: '0.2.0' });
 
   server.registerTool(
@@ -223,27 +227,29 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       ),
   );
 
-  server.registerTool(
-    'write_note',
-    {
-      description:
-        'Append a new manifest-conformant note (agent memory write-back). Validated before write.',
-      inputSchema: {
-        type: z.string(),
-        title: z.string(),
-        body: z.string(),
-        summary: z.string().optional(),
-        links: z.array(z.string()).optional(),
+  if (allowWrites) {
+    server.registerTool(
+      'write_note',
+      {
+        description:
+          'Append a new manifest-conformant note (agent memory write-back). Validated before write.',
+        inputSchema: {
+          type: z.string(),
+          title: z.string(),
+          body: z.string(),
+          summary: z.string().optional(),
+          links: z.array(z.string()).optional(),
+        },
       },
-    },
-    async (input) => {
-      try {
-        return text({ written: await writeNote(model, input, db) });
-      } catch (e) {
-        return text({ error: (e as Error).message });
-      }
-    },
-  );
+      async (input) => {
+        try {
+          return text({ written: await writeNote(model, input, db) });
+        } catch (e) {
+          return text({ error: (e as Error).message });
+        }
+      },
+    );
+  }
 
   server.registerTool(
     'list_vaults',
