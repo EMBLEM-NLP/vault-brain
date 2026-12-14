@@ -68,11 +68,12 @@ try {
       note.body === expected,
     'Citation identity or body differed from source',
   );
-  assert.equal(
-    (await call('get_note', { id: noteId + '#alpha-nonexistent-heading-2026' })).error,
-    'anchor not found',
-    'Missing anchor did not return a not-found result',
-  );
+  const missing = await client.callTool({
+    name: 'get_note',
+    arguments: { id: noteId + '#alpha-nonexistent-heading-2026' },
+  });
+  assert.equal(missing.isError, true, 'Missing anchor must signal an MCP failure');
+  assert.equal(JSON.parse(missing.content[0].text).code, 'ANCHOR_NOT_FOUND');
   assert.deepEqual(
     await call('search_sections', { query: 'zzzxalphawrongcorpus314159', k: 10 }),
     [],
