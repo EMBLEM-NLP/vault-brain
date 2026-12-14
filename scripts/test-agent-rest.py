@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import runpy
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tempfile
 import threading
 from unittest.mock import patch

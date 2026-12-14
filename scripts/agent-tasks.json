@@ -90,5 +90,50 @@
     "Prepare a dependency-aware queue for engineering subagents",
     [],
     "Read the reviewed issue list, skip parents, enforce dependencies and isolate each task. Keep the coordinator responsible for review. Demonstrate a dry run, duplicate prevention, blocked inputs and completion evidence. No automatic merge or closure."
+  ],
+  "34": [
+    "Reserve issues across clones with expiring Git leases",
+    [
+      28
+    ],
+    "Use atomic claim and renewal with an owner token. Test competing clones, expiry, recovery, stale ownership and release against a disposable remote."
+  ],
+  "35": [
+    "Cancel active work when eligibility changes",
+    [
+      34
+    ],
+    "Poll issue and dependency state during execution. Stop worker process groups when eligibility or ownership changes. Test reopening, assignment, API failure and cleanup."
+  ],
+  "36": [
+    "Enforce worker budgets and bounded retries",
+    [
+      28
+    ],
+    "Bound concurrent work, elapsed time, total attempts and retry delay. Fail closed on exhaustion and write durable outcomes. Test timeouts, transient failures and nonretryable cancellation."
+  ],
+  "38": [
+    "Require independent review of each worker change",
+    [
+      28
+    ],
+    "Run a separate read-only reviewer on the exact diff. Reject incomplete, stale or failed reviews and preserve structured evidence. Test approval, rejection and changes after review."
+  ],
+  "39": [
+    "Publish reviewed draft PRs and synchronize Project 8",
+    [
+      34,
+      38
+    ],
+    "Publish only reviewed changes on an isolated branch with explicit issue references. Make retries idempotent. Test draft-only publication, status mapping and partial failures without touching production."
+  ],
+  "40": [
+    "Reconcile missed events and dispatch eligible tasks on a schedule",
+    [
+      35,
+      36,
+      39
+    ],
+    "Recompute from GitHub on a timer, recover missed events, skip blocked work and cap batches. Provide a dry run, explicit enablement, stop switch and integration test. Keep credentials and private vaults out of worker inputs."
   ]
 }

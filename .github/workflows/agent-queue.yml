@@ -1,5 +1,7 @@
 name: Engineering queue
 on:
+  schedule:
+    - cron: "17 * * * *"
   issues:
     types: [opened, edited, closed, reopened, assigned, unassigned, deleted, transferred]
   pull_request:
@@ -21,6 +23,11 @@ jobs:
       - run: gh --version
       - run: python3 scripts/test-agent-rest.py
       - run: python3 scripts/test-agent-queue.py
+      - run: python3 scripts/test-agent-lease.py
+      - run: python3 scripts/test-agent-monitor.py
+      - run: python3 scripts/test-agent-review.py
+      - run: python3 scripts/test-agent-publish.py
+      - run: python3 scripts/test-agent-delivery.py
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5

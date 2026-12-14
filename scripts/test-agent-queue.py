@@ -10,7 +10,7 @@ base = Path(__file__).resolve().parent
 queue = base / 'agent-queue.py'
 tasks = json.loads((base / 'agent-tasks.json').read_text())
 rows = [dict(number=int(k), title=v[0], state='open', assignees=[]) for k, v in tasks.items()]
-assert len(rows) == 15
+assert len(rows) == 21
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp).resolve()
     env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'])
