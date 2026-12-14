@@ -21,10 +21,10 @@ The sample is included; it needs no credentials and no submodules. Public CI ver
 
 ### Connect an MCP client
 
-> **Write access:** The server always exposes `write_note` and writes with the
-> permissions of the account running it. It has no built-in read-only mode or
-> per-caller write controls. For this walkthrough, serve the bundled sample or a
-> disposable copy, not your canonical vault.
+> **Write access:** MCP is read-only for note content. The `write_note` tool is
+> not registered while the write-back expansion gate remains incomplete.
+> Index creation and refresh are separate filesystem operations; use disposable
+> vault copies for testing. The internal writer is not an authorized agent API.
 
 After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
 
@@ -70,7 +70,7 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                                                                                  |
 | Graph      | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter                                                   |
-| Write-back | `write_note` writes into the configured vault. Use a disposable or backed-up vault for this alpha; a repeated title can overwrite the same generated filename. |
+| Write-back | MCP note writes are disabled. Internal write-back remains experimental and is not an authorized agent interface. |
 | Runtime    | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process                                                        |
 | Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth                                                            |
 
@@ -89,7 +89,7 @@ Track the gates under [issue #9](https://github.com/EMBLEM-NLP/vault-brain/issue
 [two-vault citations](https://github.com/EMBLEM-NLP/vault-brain/issues/6),
 [OKF interoperability](https://github.com/EMBLEM-NLP/vault-brain/issues/7), and
 [write-back](https://github.com/EMBLEM-NLP/vault-brain/issues/8).
-Keep write-back limited to disposable vaults until the
+Keep MCP note writes disabled until the
 [write-back expansion gate](docs/writeback-gate.md) passes. Hybrid retrieval and
 multi-vault serving are future work.
 
