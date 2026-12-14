@@ -2,7 +2,7 @@
 
 Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. The engine lives here; each vault owns its content and its `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
 
-**Status:** Developer alpha, version 0.2.0. The package is private and is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
+**Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
 
 ## Quick start
 
@@ -17,7 +17,7 @@ npm run query -- examples/sample-vault "store a preset"
 npm run eval -- examples/sample-vault examples/golden-queries.json --db
 ```
 
-The sample is included; it needs no credentials and no submodules. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. No index means keyword search; a built index enables SQLite FTS5.
+The sample is included; it needs no credentials and no submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. No index means keyword search; a built index enables SQLite FTS5.
 
 ### Connect an MCP client
 
@@ -30,6 +30,12 @@ claude mcp add vault-brain -- node --import "$ROOT/node_modules/tsx/dist/loader.
 ```
 
 In another MCP client, use `node` as the command and the same arguments. If the client cannot find Node, give it the absolute path to the Node executable. Confirm startup with `list_vaults`, then try `search_with_context` for “store a preset” and open the resulting note with `get_note`.
+
+To verify a heading citation on an indexed disposable vault copy, use
+`scripts/check-heading-citation.mjs`. It finds the exact note and heading in MCP
+search, compares the returned section with the source file without printing its
+contents, and checks that missing anchors and an unrelated query do not return a
+false citation. See [alpha validation](docs/alpha-validation.md) for the command.
 
 ### Use the private grandMA2 vault
 
@@ -45,13 +51,13 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 
 ## What's available
 
-| Area | Current behavior |
-| --- | --- |
-| Retrieval | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets` |
-| Graph | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter |
+| Area       | Current behavior                                                                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                                                                                  |
+| Graph      | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter                                                   |
 | Write-back | `write_note` writes into the configured vault. Use a disposable or backed-up vault for this alpha; a repeated title can overwrite the same generated filename. |
-| Runtime | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process |
-| Storage | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth |
+| Runtime    | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process                                                        |
+| Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth                                                            |
 
 See the [Vault Brain vault contract](docs/vault-contract.md) for manifest configuration and the [changelog](CHANGELOG.md) for release notes.
 
@@ -59,12 +65,17 @@ See the [Vault Brain vault contract](docs/vault-contract.md) for manifest config
 
 **Not currently OKF-conformant.** The default branch loads Vault Brain's own manifest-based Markdown format, not a standalone OKF bundle. Its manifest `spec_version: 1` is an internal schema version, not an OKF claim.
 
-[PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2) experiments with reading a subset of Markdown links from a manifest-configured vault. It is not merged and is not an OKF validator or exporter. Correct relative link handling, reserved files, and explicit versioned conformance tests are still needed. See the [audit notes](docs/runtime-audit.md) for the distinction between the historical v0.1 target and v0.3.
+[PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2) experiments with reading a subset of Markdown links from a manifest-configured vault. It is not merged and is not an OKF validator or exporter. Correct relative link handling, reserved files, and explicit versioned conformance tests are still needed. See the [runtime audit](docs/runtime-audit.md) for the earlier findings. The [OKF consumer acceptance gate](docs/okf-consumer-gate.md) pins v0.3. It is expected to fail on the current engine; no OKF support is implied.
 
-## Next
+## Developer-alpha gates
 
-1. Verify clean install and correct heading citations from two separate vaults.
-2. Pick a supported OKF version and make its consumer conformance tests an acceptance gate.
-3. Validate write permissions and rollback before broadening write-back. Hybrid retrieval and multi-vault serving are future work.
+Track the gates under [issue #9](https://github.com/EMBLEM-NLP/vault-brain/issues/9):
+[clean install](https://github.com/EMBLEM-NLP/vault-brain/issues/5),
+[two-vault citations](https://github.com/EMBLEM-NLP/vault-brain/issues/6),
+[OKF interoperability](https://github.com/EMBLEM-NLP/vault-brain/issues/7), and
+[write-back](https://github.com/EMBLEM-NLP/vault-brain/issues/8).
+Keep write-back limited to disposable vaults until the
+[write-back expansion gate](docs/writeback-gate.md) passes. Hybrid retrieval and
+multi-vault serving are future work.
 
 See [LICENSE](LICENSE) for usage and redistribution terms.
