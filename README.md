@@ -76,6 +76,15 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 
 See the [Vault Brain vault contract](docs/vault-contract.md) for manifest configuration and the [changelog](CHANGELOG.md) for release notes.
 
+### Retain execution evidence
+
+Use `npm run audit:execution` to capture a fresh indexing, CLI/MCP retrieval,
+golden-query and OKF audit with timestamps, source hashes and actual failures.
+Run `npm run audit:verify` separately to check the resulting bundle's integrity.
+See the [execution evidence contract](docs/execution-evidence.md) for arguments,
+artifact meanings, privacy boundaries and the distinction between execution and
+independent verification. Public CI retains evidence for the bundled sample.
+
 ## Open Knowledge Format (OKF)
 
 **Not currently OKF-conformant.** The default branch loads Vault Brain's own manifest-based Markdown format, not a standalone OKF bundle. Its manifest `spec_version: 1` is an internal schema version, not an OKF claim.
