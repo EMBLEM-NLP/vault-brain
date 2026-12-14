@@ -1,117 +1,70 @@
-# grandMA2-user.manual-agent.brain (`vault-brain`)
+# Vault Brain
 
-A **vault-agnostic agent brain**: it turns any spec-conforming Obsidian vault into a
-knowledge server exposed to AI agents over the **Model Context Protocol (MCP)** —
-retrieval, graph navigation, and memory write-back. One brain, many vaults, wired by a
-per-vault `.brain/manifest.yaml`.
+Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. The engine lives here; each vault owns its content and its `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
 
-> Repo name is `grandMA2-user.manual-agent.brain`; the npm package is named `vault-brain`
-> (npm names can't contain uppercase or dots).
+**Status:** Developer alpha, version 0.2.0. The package is private and is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
 
-First consumer: [`grandma2-manual-vault`](https://github.com/thisis-romar/grandma2-manual-vault),
-which ships a `.brain/manifest.yaml`.
+## Quick start
 
-## Status — P0 + P1
+Use a current **Node.js 22 LTS** patch release (22.22.1 or later for the currently locked development dependencies), npm, Python 3 and a C/C++ toolchain for the native SQLite dependency when a prebuilt binary is unavailable.
 
-Working today, no external services required:
-
-- **Manifest** loader + validator (`src/manifest.ts`).
-- **Vault model**: frontmatter + `[[wikilink]]` graph + typed relations (`src/vault.ts`).
-- **Retrieval**: SQLite **FTS5** full-text search (BM25) at note **and section** level
-  (heading chunks, `chunk: by-heading`), with in-memory keyword fallback when no index
-  exists (`src/db.ts`, `src/retrieve.ts`, `src/chunk.ts`).
-- **Index**: persistent SQLite at `<vault>/.brain/vault-brain.sqlite` with incremental
-  reindex by file hash; notes + section chunks (`src/db.ts`).
-- **Graph**: `neighbours` / `backlinks` / `related` (`src/graph.ts`).
-- **Memory**: validated note write-back (`src/memory.ts`).
-- **MCP server** over stdio exposing all tools via `registerTool` (`src/mcp/server.ts`).
-- **CLI**: `index` / `query` / `serve` / `eval` (`src/cli.ts`).
-- **Eval harness** (`src/eval.ts`): scores a golden query set with recall@k + MRR over any
-  retriever (in-memory or SQLite/FTS, note- or section-level) — a regression gate for retrieval.
-
-Roadmap (next): **P2** embeddings + `sqlite-vec` hybrid retrieval · **P3** richer MCP
-surface · **P4** memory audit (git) · **P5** multi-vault.
-
-## Requirements
-
-- **Node.js 20+** (CI runs 22 LTS; see `.nvmrc` — `nvm use` picks it up).
-- A C/C++ toolchain + Python 3 for the `better-sqlite3` native build. On a fresh clone,
-  `npm ci` builds it automatically; if the native module fails to load later, run
-  `npm rebuild better-sqlite3`.
-- The real vault ships as a git submodule. After cloning:
-
-  ```bash
-  git submodule update --init --recursive
-  ```
-
-## Use
-
-```bash
-npm ci                         # installs deps + builds better-sqlite3
-npm test                       # node --test via tsx
-npm run index   examples/sample-vault
-npm run query   examples/sample-vault -- store a preset
-npm run serve   examples/sample-vault        # MCP server over stdio
-
-# point it at the real grandMA2 vault (vendored as a submodule):
-npm run index   vendor/grandma2-manual-vault
-
-# score retrieval quality against a golden query set (recall@k + MRR):
-npm run eval    examples/sample-vault examples/golden-queries.json          # in-memory
-npm run eval    examples/sample-vault examples/golden-queries.json -- --db  # SQLite/FTS
-npm run eval    vendor/grandma2-manual-vault examples/golden-queries.vendor.json -- --db
+```sh
+git clone https://github.com/EMBLEM-NLP/vault-brain.git
+cd vault-brain
+npm ci
+npm run index -- examples/sample-vault
+npm run query -- examples/sample-vault "store a preset"
+npm run eval -- examples/sample-vault examples/golden-queries.json --db
 ```
 
-### Updating the vendored vault & re-indexing
+The sample is included; it needs no credentials and no submodules. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. No index means keyword search; a built index enables SQLite FTS5.
 
-```bash
-git submodule update --remote vendor/grandma2-manual-vault   # pull latest vault content
-npm run index vendor/grandma2-manual-vault                   # re-index (incremental)
+### Connect an MCP client
+
+After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
+
+```sh
+ROOT="$(pwd -P)" # run from the vault-brain checkout
+claude mcp add vault-brain -- node --import "$ROOT/node_modules/tsx/dist/loader.mjs" \
+  "$ROOT/src/cli.ts" serve "$ROOT/examples/sample-vault"
 ```
 
-Indexing is **incremental**: notes are hashed, so a re-index only touches changed/added/removed
-notes. The index lives at `<vault>/.brain/vault-brain.sqlite` (git-ignored). For a clean
-rebuild, delete it first:
+In another MCP client, use `node` as the command and the same arguments. If the client cannot find Node, give it the absolute path to the Node executable. Confirm startup with `list_vaults`, then try `search_with_context` for “store a preset” and open the resulting note with `get_note`.
 
-```bash
-rm vendor/grandma2-manual-vault/.brain/vault-brain.sqlite*
-npm run index vendor/grandma2-manual-vault
+### Use the private grandMA2 vault
+
+The sample and the private manual are separate. Only if your GitHub account already has access, initialize the pinned manual submodule and index it:
+
+```sh
+git submodule update --init -- vendor/grandma2-manual-vault
+npm run index -- vendor/grandma2-manual-vault
+npm run eval -- vendor/grandma2-manual-vault examples/golden-queries.vendor.json --db
 ```
 
-### Wire into Claude Code
+Point a separate MCP configuration at that vault if you want to serve both. Don't commit a generated index or private content. A passing sample test does not prove the private vault was loaded.
 
-```bash
-claude mcp add vault-brain -- npx tsx /abs/path/src/cli.ts serve /abs/path/to/vault
-```
+## What's available
 
-## MCP tools
+| Area | Current behavior |
+| --- | --- |
+| Retrieval | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets` |
+| Graph | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter |
+| Write-back | `write_note` writes into the configured vault. Use a disposable or backed-up vault for this alpha; a repeated title can overwrite the same generated filename. |
+| Runtime | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process |
+| Storage | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth |
 
-`search(query,k?,type?)` · `search_with_context(query,k?,type?)` · `search_sections(query,k?)` ·
-`get_note(id)` · `neighbours(id,depth?)` · `backlinks(id)` · `related(id,k?)` ·
-`relations(id,kind?)` · `list_facets(field?)` · `write_note(type,title,body,summary?,links?)` ·
-`list_vaults()`
+See the [Vault Brain vault contract](docs/vault-contract.md) for manifest configuration and the [changelog](CHANGELOG.md) for release notes.
 
-`search` returns hits enriched with a **breadcrumb** (ancestor section titles) and a
-query-focused, highlighted **snippet**; `type` narrows to one note type (see `list_facets`).
-`search_with_context` adds each hit's surrounding graph (parent, prev/next, cross-refs,
-related, backlinks) in one call, to avoid follow-up `neighbours`/`relations` round-trips.
-`search_sections` searches **heading-level chunks** (the manifest's `chunk: by-heading`) and
-returns the most relevant section of a note; `get_note(id#anchor)` then fetches just that
-section (a plain `get_note(id)` lists the note's section anchors).
-`relations` walks the manifest's typed edges (parent/child section, prev/next page,
-cross-refs) in both directions — distinct from `neighbours`, which follows inline wikilinks.
+## Open Knowledge Format (OKF)
 
-See `AGENTS.md` for the agent tool-priority contract. Claude Code users also get a
-model-invoked skill at `.claude/skills/vault-brain-retrieval/` that teaches the same
-search → expand → cite workflow on demand.
+**Not currently OKF-conformant.** The default branch loads Vault Brain's own manifest-based Markdown format, not a standalone OKF bundle. Its manifest `spec_version: 1` is an internal schema version, not an OKF claim.
 
-## Bundled MCP servers (`.mcp.json`)
+[PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2) experiments with reading a subset of Markdown links from a manifest-configured vault. It is not merged and is not an OKF validator or exporter. Correct relative link handling, reserved files, and explicit versioned conformance tests are still needed. See the [audit notes](docs/runtime-audit.md) for the distinction between the historical v0.1 target and v0.3.
 
-This repo ships a project-level `.mcp.json` for dev sessions:
+## Next
 
-- **context7** — live, versioned library docs (`resolve-library-id`, `query-docs`).
-- **sequential-thinking** — structured multi-step reasoning (`sequentialthinking`).
+1. Verify clean install and correct heading citations from two separate vaults.
+2. Pick a supported OKF version and make its consumer conformance tests an acceptance gate.
+3. Validate write permissions and rollback before broadening write-back. Hybrid retrieval and multi-vault serving are future work.
 
-Both run via `npx` and need a one-time interactive approval (`claude`, then approve);
-`claude mcp list` shows their state. See `docs/context7-validation.md` for the validation run
-and rate-limit notes.
+See [LICENSE](LICENSE) for usage and redistribution terms.
