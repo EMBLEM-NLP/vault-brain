@@ -45,11 +45,22 @@ test('MCP: initialize handshake + tools/list exposes the documented tools', asyn
     'backlinks',
     'related',
     'relations',
-    'write_note',
     'list_vaults',
   ]) {
     assert.ok(names.has(expected), `tools/list missing ${expected}`);
   }
+  assert.equal(names.has('write_note'), false, 'MCP must not expose note writes');
+  let denied = false;
+  try {
+    const reply = await client.callTool({
+      name: 'write_note',
+      arguments: { type: 'note', title: 'Denied', body: 'must not write' },
+    });
+    denied = reply.isError === true;
+  } catch {
+    denied = true;
+  }
+  assert.ok(denied, 'unregistered write tool must fail at protocol level');
   await client.close();
   db.close();
 });
@@ -110,4 +121,38 @@ test('MCP: get_note fetches a note, and an unknown tool errors', async () => {
   assert.ok(errored, 'calling an unregistered tool should error');
   await client.close();
   db.close();
+});
+
+test('MCP: missing note and anchor are typed failures, while no hits is success', async () => {
+  const { client, db } = await connect();
+  try {
+    for (const [id, code] of [
+      ['nonexistent-note-xyz', 'NOTE_NOT_FOUND'],
+      ['key_keyword_store#nonexistent-anchor-xyz', 'ANCHOR_NOT_FOUND'],
+    ]) {
+      const reply = await client.callTool({ name: 'get_note', arguments: { id } });
+      assert.equal(reply.isError, true);
+      assert.equal((parse(reply as never) as { code: string }).code, code);
+    }
+    const reply = await client.callTool({ name: 'search', arguments: { query: 'zzzznotapresentterm' } });
+    assert.notEqual(reply.isError, true);
+    assert.deepEqual(parse(reply as never), []);
+  } finally {
+    await client.close();
+    db.close();
+  }
+});
+
+test('MCP: unavailable index does not masquerade as no matches', async () => {
+  const { client, db } = await connect();
+  db.close();
+  try {
+    for (const name of ['search', 'search_with_context', 'search_sections']) {
+      const reply = await client.callTool({ name, arguments: { query: 'store preset' } });
+      assert.equal(reply.isError, true);
+      assert.equal((parse(reply as never) as { code: string }).code, 'INDEX_OR_RETRIEVAL_FAILED');
+    }
+  } finally {
+    await client.close();
+  }
 });
