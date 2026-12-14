@@ -43,13 +43,16 @@ def open_reviews():
     """Honor explicit, same-repo references in open PRs, including drafts."""
     lines = output('gh', 'api', '--paginate', f'repos/{REPO}/pulls?state=open&per_page=100',
                    '--jq', '.[] | {number,body} | @json')
-    links = {}
+    links, mentions = {}, {}
     for line in lines.splitlines():
         pr = json.loads(line)
+        body = pr['body'] or ''
+        for number in re.findall(r'(?<![\w/.-])#(\d+)\b|github\.com/EMBLEM-NLP/vault-brain/issues/(\d+)\b', body):
+            mentions[int(number[0] or number[1])] = f"check mention in PR #{pr['number']}"
         for issue in re.findall(r'(?im)^\s*(?:refs?|fixes|closes|resolves)\s+#(\d+)\b',
                                 pr['body'] or ''):
-            links[int(issue)] = pr['number']
-    return links
+            links[int(issue)] = f"in review PR #{pr['number']}"
+    return {**mentions, **links}
 
 
 def plan(rows, root, reviews=None):
@@ -62,7 +65,7 @@ def plan(rows, root, reviews=None):
         if row['state'] != 'open':
             return 'closed'
         if reviews and n in reviews:
-            return f"in review PR #{reviews[n]}"
+            return reviews[n]
         if row.get('assignees'):
             return 'assigned'
         if (root / str(n)).exists():
