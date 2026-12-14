@@ -33,8 +33,9 @@ with tempfile.TemporaryDirectory() as temp:
     data.write_text('\n'.join(map(json.dumps, rows)))
     cmd = [sys.executable, str(queue)]
     reviews = root / 'reviews.json'
-    reviews.write_text(json.dumps(dict(number=29, body='Refs #28 under #25')))
+    reviews.write_text(json.dumps(dict(number=29, body='Refs #28 under #25. Scope for #8. External org/repo#14.')))
     plan = run(*cmd)
+    assert '#8 check mention in PR #29' in plan
     assert '#28 in review PR #29' in plan
     run(*cmd, '--run', '28', success=False)
     assert '#15 waiting for [14]' in plan and '#13 ' not in plan
