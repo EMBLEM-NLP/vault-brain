@@ -19,3 +19,4 @@ jobs:
           npm run index -- examples/sample-vault
           npm run query -- examples/sample-vault "store a preset"
           npm run eval -- examples/sample-vault examples/golden-queries.json --db
+          node scripts/check-heading-citation.mjs examples/sample-vault "store syntax" Keywords/Store.md key_keyword_store Syntax syntax

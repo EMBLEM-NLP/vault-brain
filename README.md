@@ -21,6 +21,11 @@ The sample is included; it needs no credentials and no submodules. Public CI ver
 
 ### Connect an MCP client
 
+> **Write access:** The server always exposes `write_note` and writes with the
+> permissions of the account running it. It has no built-in read-only mode or
+> per-caller write controls. For this walkthrough, serve the bundled sample or a
+> disposable copy, not your canonical vault.
+
 After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
 
 ```sh
@@ -31,11 +36,21 @@ claude mcp add vault-brain -- node --import "$ROOT/node_modules/tsx/dist/loader.
 
 In another MCP client, use `node` as the command and the same arguments. If the client cannot find Node, give it the absolute path to the Node executable. Confirm startup with `list_vaults`, then try `search_with_context` for “store a preset” and open the resulting note with `get_note`.
 
-To verify a heading citation on an indexed disposable vault copy, use
-`scripts/check-heading-citation.mjs`. It finds the exact note and heading in MCP
-search, compares the returned section with the source file without printing its
-contents, and checks that missing anchors and an unrelated query do not return a
-false citation. See [alpha validation](docs/alpha-validation.md) for the command.
+### Verify a heading citation
+
+Run this from the checkout after the Quick Start (which indexes the bundled
+sample). The checker finds the sample's **Syntax** section through MCP, compares
+it with the source, and checks that a missing anchor and unrelated search return
+no false citation:
+
+```sh
+node scripts/check-heading-citation.mjs examples/sample-vault \
+  "store syntax" Keywords/Store.md key_keyword_store Syntax syntax
+```
+
+It prints a JSON receipt with `"status":"pass"` and the result rank, without
+printing the source text. See [alpha validation](docs/alpha-validation.md) to
+repeat this with separate disposable vault copies.
 
 ### Use the private grandMA2 vault
 
