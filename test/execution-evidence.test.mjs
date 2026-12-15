@@ -7,7 +7,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, URL } from 'node:url';
-import { ARTIFACTS, AuditBundle, makeRedactor, now } from '../scripts/lib/execution-evidence.mjs';
+import { ARTIFACTS, AuditBundle, makeRedactor, now, sha256 } from '../scripts/lib/execution-evidence.mjs';
 import { verifyBundle } from '../scripts/verify-execution-audit.mjs';
 
 const roots = [];
@@ -67,13 +67,18 @@ test('output cannot overwrite existing evidence or live inside the indexed vault
 });
 
 // Synthetic command receipts exercise the verifier without claiming an engine audit.
-async function completeFixture({ mcp = false } = {}) {
+async function completeFixture({ mcp = false, receipts = false, goldenPass = false } = {}) {
   const root = fixture(), bundle = new AuditBundle(path.join(root, 'audit'), path.join(root, 'vault'));
   const started = now();
   const index = await bundle.command('index', node('process.stdout.write("fixture index")'), { cwd: root });
   const query = await bundle.command('query', [...node('process.stdout.write("fixture result")'), 'fixture'], { cwd: root });
-  const evaluation = await bundle.command('eval', node('process.stdout.write("{}")'), { cwd: root });
-  const okf = await bundle.command('okf', node('process.stdout.write("{}");process.exitCode=1'), { cwd: root });
+  const score = goldenPass ? 1 : 0;
+  const report = { results: [{ query: 'fixture', k: 10, hit_ids: goldenPass ? ['example'] : [],
+    recall_at_k: score, mrr: score }], mean_recall: score, mean_mrr: score };
+  const okfReceipt = { status: 'fail', checks: [{ id: 'manifest-free-okf-mcp', stage: 'required', status: 'fail' }] };
+  const emit = (value) => 'process.stdout.write(' + JSON.stringify(JSON.stringify(value)) + ')';
+  const evaluation = await bundle.command('eval', node(emit(receipts ? report : {})), { cwd: root });
+  const okf = await bundle.command('okf', node(emit(receipts ? okfReceipt : {}) + ';process.exitCode=1'), { cwd: root });
   if (mcp) {
     // Synthetic SDK-boundary trace; not an actual MCP execution.
     const op = bundle.begin('mcp', node(''), root);
@@ -92,6 +97,10 @@ async function completeFixture({ mcp = false } = {}) {
       call_id: 'm1', classification: 'EXECUTED', outcome: 'returned', results: search });
     bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'mcp-note', command_id: op.id,
       call_id: 'm2', classification: 'EXECUTED', outcome: 'returned', result: note });
+    bundle.event('mcp-call-trace.jsonl', { event: 'request', id: 'm3', command_id: op.id,
+      timestamp: now(), request: { name: 'list_vaults', arguments: {} } });
+    bundle.event('mcp-call-trace.jsonl', { event: 'response', id: 'm3', command_id: op.id, timestamp: now(),
+      response: { content: [{ type: 'text', text: JSON.stringify([{ root: path.join(root, 'vault'), notes: 1 }]) }] } });
     bundle.finish(op, { classification: 'EXECUTED', outcome: 'succeeded', execution_observed: true,
       exit_code: null, exit_code_observed: false,
       stdout: bundle.stream('stdout.log', ''), stderr: bundle.stream('stderr.log', '') });
@@ -101,13 +110,18 @@ async function completeFixture({ mcp = false } = {}) {
   bundle.json('indexed-documents.json', { command_id: index.id, outcome: 'succeeded',
     documents: [{ id: 'example', path: 'Example', file: input.path, bytes: input.bytes, sha256: input.sha256 }],
     document_count: 1, links: [{ source_id: 'example', target_id: 'Example' }], link_count: 1, input_files: [input] });
-  bundle.json('test-results.json', { command_id: evaluation.id, outcome: 'fixture_only' });
-  bundle.json('okf-conformance.json', { command_id: okf.id, outcome: 'fixture_only' });
+  bundle.json('test-results.json', receipts
+    ? { command_id: evaluation.id, outcome: goldenPass ? 'passed' : 'failed', report }
+    : { command_id: evaluation.id, outcome: 'fixture_only' });
+  bundle.json('okf-conformance.json', receipts
+    ? { command_id: okf.id, outcome: 'fail', exit_code: 1, receipt: okfReceipt }
+    : { command_id: okf.id, outcome: 'fixture_only' });
   bundle.event('retrieval-queries.jsonl', { id: 'q1', query: 'fixture', expected_ids: ['example'] });
   bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'cli', command_id: query.id,
     classification: query.classification, outcome: query.outcome, stdout: query.stdout, stderr: query.stderr });
   const manifest = { run_id: randomUUID(), fixture: true, started_at: started, finished_at: now(), evidence_complete: true,
-    classification: 'FAILED', queries: { count: 1 } };
+    classification: 'FAILED', queries: { count: 1 }, vault: path.join(root, 'vault'),
+    input_inventory_sha256: sha256(JSON.stringify([input])), source_inputs_unchanged: true };
   bundle.seal(manifest);
   return { root, bundle, manifest };
 }
@@ -242,4 +256,63 @@ test('resealed channel, command and note payload mismatches are rejected', async
     writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
     bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), message);
   }
+});
+
+test('zero-exit evaluation cannot pass by changing only the resealed report or outcome', async () => {
+  const { bundle, manifest } = await completeFixture({ receipts: true });
+  assert.equal(verifyBundle(bundle.dir).cli_golden_outcome, 'failed');
+  const file = path.join(bundle.dir, 'test-results.json');
+  const original = JSON.parse(readFileSync(file, 'utf8'));
+  bundle.json('test-results.json', { ...original, outcome: 'passed' }); bundle.seal(manifest);
+  assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['eval'] }), /Golden outcome differs/);
+  bundle.json('test-results.json', { ...original, report: { ...original.report, mean_recall: 1 }, outcome: 'passed' });
+  bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /Evaluation report differs from captured stdout/);
+  bundle.json('test-results.json', { command_id: original.command_id, outcome: 'passed' });
+  bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /Golden pass missing captured report/);
+});
+
+test('captured golden report with valid hits passes while OKF failure remains failed', async () => {
+  const { bundle } = await completeFixture({ receipts: true, goldenPass: true });
+  const result = verifyBundle(bundle.dir, { requireSuccess: ['eval'] });
+  assert.equal(result.cli_golden_outcome, 'passed');
+  assert.equal(result.execution_classification, 'FAILED');
+  assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['okf'] }), /did not succeed/);
+});
+
+test('resealed OKF wrapper cannot replace captured checks or outcome', async () => {
+  const { bundle, manifest } = await completeFixture({ receipts: true });
+  const original = JSON.parse(readFileSync(path.join(bundle.dir, 'okf-conformance.json'), 'utf8'));
+  bundle.json('okf-conformance.json', { ...original, receipt: { ...original.receipt,
+    checks: [{ ...original.receipt.checks[0], status: 'pass' }] } });
+  bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /OKF receipt differs from captured stdout/);
+  bundle.json('okf-conformance.json', { ...original, outcome: 'pass' });
+  bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /OKF wrapper outcome differs/);
+});
+
+test('resealed inventory digest and absent input stability fail the index gate', async () => {
+  const { bundle, manifest } = await completeFixture();
+  bundle.seal({ ...manifest, input_inventory_sha256: 'f'.repeat(64) });
+  assert.throws(() => verifyBundle(bundle.dir), /Input inventory digest differs/);
+  const changed = { ...manifest }; delete changed.source_inputs_unchanged;
+  bundle.seal(changed);
+  assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['index'] }), /Source input stability not established/);
+});
+
+test('successful MCP requires an actual response identifying the indexed vault', async () => {
+  const { bundle, manifest } = await completeFixture({ mcp: true });
+  const file = path.join(bundle.dir, 'mcp-call-trace.jsonl');
+  const original = readFileSync(file, 'utf8').trimEnd().split('\n').map(JSON.parse);
+  const sealTrace = (rows) => { writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n'); bundle.seal(manifest); };
+  sealTrace(original.filter((r) => r.id !== 'm3'));
+  assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['mcp'] }), /served-vault identity response/);
+  const changed = JSON.parse(JSON.stringify(original));
+  changed.find((r) => r.id === 'm3' && r.event === 'response').response.content[0].text = JSON.stringify([{ root: '/other-vault', notes: 1 }]);
+  sealTrace(changed);
+  assert.throws(() => verifyBundle(bundle.dir), /Served vault identity or note count differs/);
+});
+
+test('run summary cannot reclassify captured failed operations as success', async () => {
+  const { bundle, manifest } = await completeFixture({ receipts: true, goldenPass: true });
+  bundle.seal({ ...manifest, classification: 'EXECUTED' });
+  assert.throws(() => verifyBundle(bundle.dir), /Successful run summary contradicts/);
 });
