@@ -17,7 +17,7 @@ npm run query -- examples/sample-vault "store a preset"
 npm run eval -- examples/sample-vault examples/golden-queries.json --db
 ```
 
-The sample is included; it needs no credentials and no submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. No index means keyword search; a built index enables SQLite FTS5.
+The sample is included; it needs no credentials and no submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. CLI queries can use a built SQLite FTS5 index. MCP `serve` always searches in memory; it never opens, creates, repairs, or updates the on-disk SQLite index.
 
 ### Connect an MCP client
 
