@@ -54,6 +54,7 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
       assert.equal(entry.requested_at, requests.get(entry.id).requested_at, 'Command request timestamp changed');
       assert.ok(timestamp(entry.finished_at) && entry.finished_at >= entry.requested_at, 'Command finish timestamp invalid');
       assert.ok(['EXECUTED', 'FAILED', 'BLOCKED'].includes(entry.classification), 'Invalid terminal classification');
+      if (entry.outcome === 'succeeded') assert.equal(entry.classification, 'EXECUTED', 'Successful outcome contradicts classification');
       if (entry.classification === 'EXECUTED') {
         assert.equal(entry.execution_observed, true, 'Success without observed execution');
         assert.equal(entry.outcome, 'succeeded', 'Success contradicts outcome');
@@ -79,6 +80,19 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
     let offset = 0;
     for (const span of spans.sort((a, b) => a.offset - b.offset)) { assert.equal(span.offset, offset, 'Orphan or overlapping stream bytes'); offset += span.bytes; }
     assert.equal(offset, bytes.length, 'Unreferenced stream bytes');
+  }
+  const capturedJson = (command, label) => {
+    assert.ok(command.stdout && command.stdout.withheld !== true, label + ' stdout unavailable');
+    const { offset, bytes } = command.stdout;
+    return JSON.parse(read('stdout.log').subarray(offset, offset + bytes).toString('utf8'));
+  };
+  if (manifest.engine_revision) {
+    const [headId, stateId] = manifest.engine_revision.command_ids ?? [];
+    const head = results.get(headId), state = results.get(stateId);
+    assert.ok(head?.kind === 'provenance' && state?.kind === 'provenance', 'Missing engine provenance command');
+    const output = (command) => read('stdout.log').subarray(command.stdout.offset, command.stdout.offset + command.stdout.bytes).toString('utf8').trim();
+    assert.equal(manifest.engine_revision.commit, head.outcome === 'succeeded' ? output(head) : null, 'Engine revision differs from captured Git output');
+    assert.equal(manifest.engine_revision.working_tree_clean, state.outcome === 'succeeded' ? output(state) === '' : null, 'Engine working-tree state differs from captured Git output');
   }
   for (const [name, kind] of [['indexed-documents.json', 'index'], ['test-results.json', 'eval'], ['okf-conformance.json', 'okf']]) {
     const receipt = json(name);
@@ -116,9 +130,14 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
       assert.ok(!linkPairs.has(key), 'Duplicate indexed link');
       linkPairs.add(key);
     }
+    assert.equal(manifest.input_inventory_sha256, digest(JSON.stringify(indexed.input_files)), 'Input inventory digest differs');
   }
   const queries = jsonl('retrieval-queries.jsonl'), ids = new Set(queries.map((query) => query.id));
   assert.ok(queries.length > 0 && ids.size === queries.length && queries.length === manifest.queries.count, 'Missing or duplicated retrieval query');
+  for (const query of queries) assert.ok(typeof query.query === 'string' && query.query.trim() &&
+    Array.isArray(query.expected_ids) && query.expected_ids.length > 0 &&
+    query.expected_ids.every((id) => typeof id === 'string' && id) &&
+    (query.k === undefined || Number.isInteger(query.k) && query.k >= 1 && query.k <= 50), 'Invalid golden query');
   const queriesById = new Map(queries.map((query) => [query.id, query]));
   const calls = new Map();
   for (const event of jsonl('mcp-call-trace.jsonl')) {
@@ -209,6 +228,15 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
   }
   const mcpSucceeded = [...results.values()].some((item) => item.kind === 'mcp' && item.outcome === 'succeeded');
   if (mcpSucceeded) {
+    for (const command of results.values()) {
+      if (command.kind !== 'mcp' || command.outcome !== 'succeeded') continue;
+      const vaultCalls = [...calls.values()].filter((call) => call.command_id === command.id && call.request.name === 'list_vaults');
+      assert.equal(vaultCalls.length, 1, 'Missing or duplicate served-vault identity response');
+      const served = successfulPayload(vaultCalls[0]);
+      assert.ok(Array.isArray(served) && served.length === 1 && typeof manifest.vault === 'string' &&
+        served[0]?.root === manifest.vault && served[0]?.notes === indexed.document_count,
+        'Served vault identity or note count differs from index');
+    }
     for (const call of calls.values()) {
       if (results.get(call.command_id).outcome !== 'succeeded') continue;
       successfulPayload(call);
@@ -235,18 +263,73 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
     mean_recall_at_k: mcpScores.length ? mcpScores.reduce((sum, score) => sum + score.recall, 0) / mcpScores.length : null,
     mean_mrr: mcpScores.length ? mcpScores.reduce((sum, score) => sum + score.mrr, 0) / mcpScores.length : null,
   };
-  const okf = json('okf-conformance.json');
-  if (okf.receipt) assert.equal({ pass: 0, fail: 1, error: 2 }[okf.receipt.status], results.get(okf.command_id).exit_code, 'OKF receipt contradicts actual exit');
+  const evaluation = json('test-results.json');
+  const evalCommand = results.get(evaluation.command_id);
+  if (evaluation.report) {
+    assert.equal(evalCommand.outcome, 'succeeded', 'Evaluation report claims execution after command failure');
+    assert.deepEqual(evaluation.report, capturedJson(evalCommand, 'Evaluation'), 'Evaluation report differs from captured stdout');
+    const report = evaluation.report;
+    assert.ok(Array.isArray(report.results) && report.results.length === queries.length, 'Golden report query count differs');
+    const metrics = report.results.map((item, i) => {
+      const query = queries[i], k = query.k ?? 10;
+      assert.equal(item.query, query.query, 'Golden report query differs');
+      assert.equal(item.k, k, 'Golden report limit differs');
+      assert.ok(Array.isArray(item.hit_ids) && item.hit_ids.length <= k &&
+        item.hit_ids.every((id) => typeof id === 'string' && id), 'Invalid golden hit IDs');
+      const hits = new Set(item.hit_ids);
+      const recall = query.expected_ids.filter((id) => hits.has(id)).length / query.expected_ids.length;
+      const rank = item.hit_ids.findIndex((id) => query.expected_ids.includes(id)) + 1;
+      const mrr = rank ? 1 / rank : 0;
+      assert.equal(item.recall_at_k, recall, 'Golden recall differs from captured IDs');
+      assert.equal(item.mrr, mrr, 'Golden MRR differs from captured IDs');
+      if (query.expected_parent) assert.equal(typeof item.parent_ok, 'boolean', 'Golden parent assertion missing');
+      return { recall, mrr, passed: recall === 1 && mrr > 0 && (!query.expected_parent || item.parent_ok === true) };
+    });
+    assert.equal(report.mean_recall, metrics.reduce((sum, item) => sum + item.recall, 0) / metrics.length, 'Golden aggregate recall differs');
+    assert.equal(report.mean_mrr, metrics.reduce((sum, item) => sum + item.mrr, 0) / metrics.length, 'Golden aggregate MRR differs');
+    const enriched = report.results.filter((item) => item.parent_ok !== undefined);
+    if (enriched.length) assert.equal(report.enrichment_rate, enriched.filter((item) => item.parent_ok).length / enriched.length, 'Golden enrichment rate differs');
+    assert.equal(evaluation.outcome, metrics.every((item) => item.passed) ? 'passed' : 'failed', 'Golden outcome differs from assertions');
+  } else assert.notEqual(evaluation.outcome, 'passed', 'Golden pass missing captured report');
+
+  const okf = json('okf-conformance.json'), okfCommand = results.get(okf.command_id);
+  if (okf.receipt) {
+    assert.deepEqual(okf.receipt, capturedJson(okfCommand, 'OKF'), 'OKF receipt differs from captured stdout');
+    const status = okf.receipt.status;
+    assert.ok(['pass', 'fail', 'error'].includes(status), 'Unknown OKF status');
+    assert.equal({ pass: 0, fail: 1, error: 2 }[status], okfCommand.exit_code, 'OKF receipt contradicts actual exit');
+    assert.equal(okf.exit_code, okfCommand.exit_code, 'OKF wrapper exit differs');
+    assert.equal(okf.outcome, status, 'OKF wrapper outcome differs');
+    assert.ok(Array.isArray(okf.receipt.checks), 'Missing OKF checks');
+    const checkIds = new Set();
+    for (const check of okf.receipt.checks) {
+      assert.ok(typeof check.id === 'string' && check.id && !checkIds.has(check.id) &&
+        ['required', 'control', 'diagnostic'].includes(check.stage) && ['pass', 'fail'].includes(check.status), 'Invalid or duplicate OKF check');
+      checkIds.add(check.id);
+    }
+    if (status === 'pass') {
+      for (const id of ['manifest-free-okf-cli-index-and-query', 'manifest-free-okf-mcp']) {
+        assert.ok(okf.receipt.checks.some((check) => check.id === id && check.stage === 'required' && check.status === 'pass'), 'Required OKF check missing or failed');
+      }
+      assert.ok(okf.receipt.checks.filter((check) => check.stage === 'required').every((check) => check.status === 'pass'), 'Required OKF check failed');
+    }
+  } else assert.notEqual(okf.outcome, 'pass', 'OKF pass missing captured receipt');
+  if (manifest.classification === 'EXECUTED') {
+    assert.ok([...results.values()].every((item) => item.classification === 'EXECUTED') &&
+      indexed.outcome === 'succeeded' && evaluation.outcome === 'passed' && okf.outcome === 'pass' &&
+      manifest.source_inputs_unchanged === true, 'Successful run summary contradicts failed or incomplete checks');
+  }
   for (const kind of requireSuccess) {
     const matching = [...results.values()].filter((item) => item.kind === kind);
     assert.ok(matching.length && matching.every((item) => item.outcome === 'succeeded'), `Required execution did not succeed: ${kind}`);
     if (kind === 'index') {
       assert.equal(indexed.outcome, 'succeeded', 'Required index reconciliation did not succeed');
       assert.equal(results.get(indexed.command_id).outcome, 'succeeded', 'Required index receipt links to a failed command');
-      assert.notEqual(manifest.source_inputs_unchanged, false, 'Source inputs changed during indexing audit');
+      assert.equal(manifest.source_inputs_unchanged, true, 'Source input stability not established');
     }
     if (kind === 'mcp') assert.ok(mcpGolden.complete, 'Required MCP receipt coverage is incomplete');
-    if (kind === 'eval') assert.equal(json('test-results.json').outcome, 'passed', 'Golden expectations did not pass');
+    if (kind === 'eval') assert.equal(evaluation.outcome, 'passed', 'Golden expectations did not pass');
+    if (kind === 'okf') assert.equal(okf.outcome, 'pass', 'OKF acceptance did not pass');
   }
   return { status: 'pass', scope: 'artifact_integrity_and_receipt_linkage_only',
     execution_classification: manifest.classification, commands: results.size, mcp_calls: calls.size,
