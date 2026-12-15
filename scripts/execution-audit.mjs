@@ -86,9 +86,21 @@ async function mcp(queries) {
       timestamp: now(), boundary: 'MCP SDK callTool', request });
     try {
       const response = await client.callTool(request, undefined, { timeout: timeoutMs });
-      bundle.event('mcp-call-trace.jsonl', { event: 'response', id, command_id: op.id, timestamp: now(), response });
       const content = response.content?.find((item) => item.type === 'text')?.text;
-      const parsed = content ? JSON.parse(content) : null;
+      let parsed;
+      try {
+        parsed = content ? JSON.parse(content) : null;
+      } catch (error) {
+        bundle.event('mcp-call-trace.jsonl', { event: 'response', id, command_id: op.id, timestamp: now(), response });
+        throw error;
+      }
+      // Normalize the JSON text block after structured redaction so the saved
+      // SDK response and the separately saved retrieval value can be compared.
+      const captured = { ...response, content: response.content?.map((item, index, items) =>
+        item.type === 'text' && index === items.findIndex((candidate) => candidate.type === 'text')
+          ? { ...item, text: JSON.stringify(bundle.redact(parsed)) } : item) };
+      bundle.event('mcp-call-trace.jsonl', { event: 'response', id, command_id: op.id, timestamp: now(),
+        representation: 'redacted SDK response; JSON text normalized', response: captured });
       if (response.isError || parsed?.error) throw new Error(`${name}: ${parsed?.error ?? 'MCP error response'}`);
       return { id, parsed };
     } catch (error) {
