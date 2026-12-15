@@ -42,8 +42,16 @@ streams and request/result links are consistent. Its JSON result explicitly says
 `results_independently_verified: false` and reports the captured execution's own
 classification. A valid bundle can document a failed audit.
 `--require-success index,query,mcp` additionally requires successful executions
-for those operation kinds. Adding `eval` also requires the golden expectations
-to pass; adding `okf` requires that compatibility baseline to pass.
+for those operation kinds. Index success also requires successful document
+reconciliation, unique note IDs and paths, consistent counts and hashed inputs.
+Claimed retrieval values must match the successful SDK responses and their
+query/command/channel links. A successful MCP session requires search coverage
+for each query and the corresponding top-note response when hits exist.
+Adding `eval` requires the **CLI** golden expectations to pass; adding `okf`
+requires that compatibility baseline to pass. The verifier reports the CLI
+golden outcome separately from recall/MRR computed over captured MCP hit IDs.
+These are receipt consistency and captured ranking checks, not independent
+semantic or citation verification.
 
 ## Source provenance
 
@@ -85,7 +93,9 @@ uncommitted source itself.
 | `SHA256SUMS` | SHA-256 of every other published artifact's final bytes. It excludes itself. |
 
 The MCP trace is captured at the SDK tool-call boundary, not as a raw protocol
-wire dump. The SDK does not expose the child process exit code: that field stays
+wire dump. Parseable JSON text blocks are normalized after structured redaction
+to make their values comparable to the recorded retrieval results; malformed
+responses are retained as failures. The SDK does not expose the child process exit code: that field stays
 `null` with `exit_code_observed: false`; successful client shutdown never invents a
 zero exit. The server's stderr is captured. The existing OKF script's JSON receipt
 is retained, but its internal fixture subprocesses and MCP calls are not separately
