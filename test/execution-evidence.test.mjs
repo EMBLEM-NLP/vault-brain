@@ -67,20 +67,45 @@ test('output cannot overwrite existing evidence or live inside the indexed vault
 });
 
 // Synthetic command receipts exercise the verifier without claiming an engine audit.
-async function completeFixture() {
+async function completeFixture({ mcp = false } = {}) {
   const root = fixture(), bundle = new AuditBundle(path.join(root, 'audit'), path.join(root, 'vault'));
   const started = now();
   const index = await bundle.command('index', node('process.stdout.write("fixture index")'), { cwd: root });
-  const query = await bundle.command('query', node('process.stdout.write("fixture result")'), { cwd: root });
+  const query = await bundle.command('query', [...node('process.stdout.write("fixture result")'), 'fixture'], { cwd: root });
   const evaluation = await bundle.command('eval', node('process.stdout.write("{}")'), { cwd: root });
   const okf = await bundle.command('okf', node('process.stdout.write("{}");process.exitCode=1'), { cwd: root });
-  bundle.blocked('mcp', node(''), root, 'Synthetic verifier fixture does not start an MCP server');
+  if (mcp) {
+    // Synthetic SDK-boundary trace; not an actual MCP execution.
+    const op = bundle.begin('mcp', node(''), root);
+    const search = [{ id: 'example', title: 'Example' }];
+    const note = { id: 'example', body: 'fixture body' };
+    for (const [id, name, args, payload] of [
+      ['m1', 'search_with_context', { query: 'fixture', k: 10 }, search],
+      ['m2', 'get_note', { id: 'example' }, note],
+    ]) {
+      bundle.event('mcp-call-trace.jsonl', { event: 'request', id, command_id: op.id, query_id: 'q1',
+        timestamp: now(), request: { name, arguments: args } });
+      bundle.event('mcp-call-trace.jsonl', { event: 'response', id, command_id: op.id, timestamp: now(),
+        response: { content: [{ type: 'text', text: JSON.stringify(payload) }] } });
+    }
+    bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'mcp', command_id: op.id,
+      call_id: 'm1', classification: 'EXECUTED', outcome: 'returned', results: search });
+    bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'mcp-note', command_id: op.id,
+      call_id: 'm2', classification: 'EXECUTED', outcome: 'returned', result: note });
+    bundle.finish(op, { classification: 'EXECUTED', outcome: 'succeeded', execution_observed: true,
+      exit_code: null, exit_code_observed: false,
+      stdout: bundle.stream('stdout.log', ''), stderr: bundle.stream('stderr.log', '') });
+  } else bundle.blocked('mcp', node(''), root, 'Synthetic verifier fixture does not start an MCP server');
   bundle.json('environment.json', { fixture: true });
-  bundle.json('indexed-documents.json', { command_id: index.id, outcome: 'fixture_only' });
+  const input = { path: 'Example.md', bytes: 12, sha256: 'a'.repeat(64) };
+  bundle.json('indexed-documents.json', { command_id: index.id, outcome: 'succeeded',
+    documents: [{ id: 'example', path: 'Example', file: input.path, bytes: input.bytes, sha256: input.sha256 }],
+    document_count: 1, links: [{ source_id: 'example', target_id: 'Example' }], link_count: 1, input_files: [input] });
   bundle.json('test-results.json', { command_id: evaluation.id, outcome: 'fixture_only' });
   bundle.json('okf-conformance.json', { command_id: okf.id, outcome: 'fixture_only' });
   bundle.event('retrieval-queries.jsonl', { id: 'q1', query: 'fixture', expected_ids: ['example'] });
-  bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'cli', command_id: query.id });
+  bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'cli', command_id: query.id,
+    classification: query.classification, outcome: query.outcome, stdout: query.stdout, stderr: query.stderr });
   const manifest = { run_id: randomUUID(), fixture: true, started_at: started, finished_at: now(), evidence_complete: true,
     classification: 'FAILED', queries: { count: 1 } };
   bundle.seal(manifest);
@@ -141,4 +166,80 @@ test('runner blocks a symlinked index directory before writing through it', () =
   assert.match(manifest.fatal_error, /must not be a symlink/);
   assert.equal(manifest.evidence_complete, false);
   assert.equal(ARTIFACTS.every((name) => readFileSync(path.join(out, name)) !== undefined), true);
+});
+
+test('zero-exit index cannot pass required-success after failed reconciliation', async () => {
+  const { bundle, manifest } = await completeFixture();
+  assert.equal(verifyBundle(bundle.dir, { requireSuccess: ['index'] }).status, 'pass');
+  const receipt = JSON.parse(readFileSync(path.join(bundle.dir, 'indexed-documents.json'), 'utf8'));
+  bundle.json('indexed-documents.json', { command_id: receipt.command_id,
+    classification: 'FAILED', outcome: 'reconciliation_failed', error: 'fixture mismatch' });
+  bundle.seal(manifest);
+  assert.equal(verifyBundle(bundle.dir).status, 'pass', 'failed receipts remain inspectable');
+  assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['index'] }), /reconciliation did not succeed/);
+});
+
+test('resealed inconsistent indexed inventories are rejected', async () => {
+  const { bundle, manifest } = await completeFixture();
+  const original = readFileSync(path.join(bundle.dir, 'indexed-documents.json'), 'utf8');
+  for (const [mutate, message] of [
+    [(r) => { r.document_count++; }, /count mismatch/],
+    [(r) => { r.links.push(r.links[0]); r.link_count++; }, /Duplicate indexed link/],
+    [(r) => { r.documents.push(r.documents[0]); r.document_count++; }, /Duplicate indexed note ID/],
+    [(r) => { r.documents.push({ ...r.documents[0], id: 'another' }); r.document_count++; }, /Duplicate indexed note path/],
+    [(r) => { r.documents[0].path = 'Other'; }, /path\/file mismatch/],
+    [(r) => { r.documents[0].sha256 = 'b'.repeat(64); }, /matching hashed input/],
+    [(r) => { r.links[0].source_id = 'missing'; }, /Invalid indexed link/],
+    [(r) => { r.input_files.push(r.input_files[0]); }, /Duplicate input path/],
+  ]) {
+    const receipt = JSON.parse(original); mutate(receipt);
+    bundle.json('indexed-documents.json', receipt); bundle.seal(manifest);
+    assert.throws(() => verifyBundle(bundle.dir), message);
+  }
+});
+
+test('captured MCP ranking is separate from the CLI golden evaluation', async () => {
+  const { bundle } = await completeFixture({ mcp: true });
+  const result = verifyBundle(bundle.dir, { requireSuccess: ['index', 'query', 'mcp'] });
+  assert.equal(result.cli_golden_outcome, 'fixture_only');
+  assert.equal(result.mcp_golden.complete, true);
+  assert.equal(result.mcp_golden.mean_recall_at_k, 1);
+  assert.equal(result.mcp_golden.mean_mrr, 1);
+  assert.equal(result.results_independently_verified, false);
+  assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['eval'] }), /Golden expectations did not pass/);
+});
+
+test('resealed missing/error-only/failed MCP responses cannot support a retrieval claim', async () => {
+  const { bundle, manifest } = await completeFixture({ mcp: true });
+  const file = path.join(bundle.dir, 'mcp-call-trace.jsonl');
+  const original = readFileSync(file, 'utf8');
+  for (const [mutate, message] of [
+    [(r) => { delete r.response; }, /Missing or invalid MCP response body/],
+    [(r) => { r.event = 'error'; delete r.response; r.error = 'fixture error'; }, /no successful response/],
+    [(r) => { r.response.isError = true; }, /no successful response/],
+    [(r) => { r.response.content = []; }, /Missing MCP JSON response text/],
+    [(r) => { r.response.content[0].text = JSON.stringify([{ id: 'different' }]); }, /payload differs/],
+  ]) {
+    const rows = original.trimEnd().split('\n').map(JSON.parse);
+    mutate(rows.find((r) => r.event === 'response' && r.id === 'm1'));
+    writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), message);
+  }
+});
+
+test('resealed channel, command and note payload mismatches are rejected', async () => {
+  const { bundle, manifest } = await completeFixture({ mcp: true });
+  const file = path.join(bundle.dir, 'retrieval-results.jsonl');
+  const original = readFileSync(file, 'utf8');
+  for (const [mutate, message] of [
+    [(r) => { r.find((x) => x.channel === 'mcp').channel = 'unknown'; }, /Unknown retrieval channel/],
+    [(r) => { r.find((x) => x.channel === 'cli').command_id = r.find((x) => x.channel === 'mcp').command_id; }, /wrong command kind/],
+    [(r) => { r.find((x) => x.channel === 'mcp').results[0].title = 'changed'; }, /payload differs/],
+    [(r) => { r.find((x) => x.channel === 'mcp-note').result.body = 'changed'; }, /note payload differs/],
+    [(r) => { r.splice(r.findIndex((x) => x.channel === 'mcp-note'), 1); }, /Missing top-note MCP receipt/],
+  ]) {
+    const rows = original.trimEnd().split('\n').map(JSON.parse); mutate(rows);
+    writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), message);
+  }
 });
