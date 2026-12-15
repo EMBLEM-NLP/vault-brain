@@ -86,50 +86,171 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
   }
   const indexed = json('indexed-documents.json');
   if (indexed.outcome === 'succeeded') {
+    assert.equal(results.get(indexed.command_id).outcome, 'succeeded', 'Reconciliation claims success after index failure');
+    assert.ok(Array.isArray(indexed.documents) && Array.isArray(indexed.links) &&
+      Array.isArray(indexed.input_files), 'Index reconciliation arrays missing');
     assert.equal(indexed.documents.length, indexed.document_count, 'Indexed-document count mismatch');
     assert.equal(indexed.links.length, indexed.link_count, 'Indexed-link count mismatch');
-    for (const note of indexed.documents) assert.ok(indexed.input_files.some((file) => file.path === note.file && file.sha256 === note.sha256), 'Indexed document has no hashed input');
+    const nonempty = (value) => typeof value === 'string' && value.length > 0;
+    const safePath = (value) => nonempty(value) && !value.includes('\\') &&
+      !value.includes(':') && value.split('/').every((part) => part && part !== '.' && part !== '..');
+    const inputs = new Map(), noteIds = new Set(), notePaths = new Set(), linkPairs = new Set();
+    for (const input of indexed.input_files) {
+      assert.ok(safePath(input.path) && /^[a-f0-9]{64}$/.test(input.sha256) &&
+        Number.isInteger(input.bytes) && input.bytes >= 0, 'Invalid hashed input');
+      assert.ok(!inputs.has(input.path), 'Duplicate input path');
+      inputs.set(input.path, input);
+    }
+    for (const note of indexed.documents) {
+      assert.ok(nonempty(note.id) && safePath(note.path) && note.file === note.path + '.md', 'Indexed note path/file mismatch');
+      assert.ok(!noteIds.has(note.id), 'Duplicate indexed note ID');
+      assert.ok(!notePaths.has(note.path), 'Duplicate indexed note path');
+      noteIds.add(note.id); notePaths.add(note.path);
+      const input = inputs.get(note.file);
+      assert.ok(input && input.sha256 === note.sha256 && input.bytes === note.bytes, 'Indexed document has no matching hashed input');
+    }
+    for (const link of indexed.links) {
+      // The engine stores outlink paths as targets, not necessarily note IDs.
+      assert.ok(noteIds.has(link.source_id) && nonempty(link.target_id), 'Invalid indexed link');
+      const key = JSON.stringify([link.source_id, link.target_id]);
+      assert.ok(!linkPairs.has(key), 'Duplicate indexed link');
+      linkPairs.add(key);
+    }
   }
   const queries = jsonl('retrieval-queries.jsonl'), ids = new Set(queries.map((query) => query.id));
   assert.ok(queries.length > 0 && ids.size === queries.length && queries.length === manifest.queries.count, 'Missing or duplicated retrieval query');
+  const queriesById = new Map(queries.map((query) => [query.id, query]));
   const calls = new Map();
   for (const event of jsonl('mcp-call-trace.jsonl')) {
     assert.equal(results.get(event.command_id)?.kind, 'mcp', 'MCP trace has no session receipt');
     assert.ok(timestamp(event.timestamp), 'MCP timestamp missing');
     if (event.event === 'request') {
-      assert.ok(!calls.has(event.id) && event.request?.name && event.request?.arguments, 'Invalid MCP request');
-      calls.set(event.id, { command_id: event.command_id, query_id: event.query_id, completed: false, response: false, error: false });
+      assert.ok(typeof event.id === 'string' && event.id && !calls.has(event.id) &&
+        typeof event.request?.name === 'string' && event.request.arguments &&
+        typeof event.request.arguments === 'object' && !Array.isArray(event.request.arguments), 'Invalid MCP request');
+      if (event.query_id !== undefined) assert.ok(ids.has(event.query_id), 'Unknown MCP query ID');
+      calls.set(event.id, { command_id: event.command_id, query_id: event.query_id,
+        request: event.request, completed: false, response: false, error: false });
     } else {
       assert.ok(['response', 'error'].includes(event.event) && calls.has(event.id), 'Orphan MCP response');
-      assert.equal(calls.get(event.id).command_id, event.command_id, 'MCP response changed session');
-      assert.equal(calls.get(event.id)[event.event], false, 'Duplicate MCP response/error');
-      calls.get(event.id)[event.event] = true;
-      calls.get(event.id).completed = true;
+      const call = calls.get(event.id);
+      assert.equal(call.command_id, event.command_id, 'MCP response changed session');
+      assert.equal(call[event.event], false, 'Duplicate MCP response/error');
+      // A received error response can be followed by a recorded exception, but
+      // a response cannot arrive after the call has already thrown.
+      if (event.event === 'response') {
+        assert.ok(!call.error && event.response && typeof event.response === 'object' &&
+          Array.isArray(event.response.content), 'Missing or invalid MCP response body');
+        call.payload = event.response;
+      }
+      call[event.event] = true;
+      call.completed = true;
     }
   }
   assert.ok([...calls.values()].every((call) => call.completed), 'Unfinished MCP call');
+  const successfulPayload = (call) => {
+    assert.ok(call.response && !call.error && call.payload.isError !== true, 'Claimed MCP retrieval has no successful response');
+    const block = call.payload.content.find((item) => item?.type === 'text');
+    assert.ok(typeof block?.text === 'string', 'Missing MCP JSON response text');
+    const parsed = JSON.parse(block.text);
+    assert.ok(parsed !== null && typeof parsed === 'object' && !parsed.error, 'MCP response is not a successful JSON result');
+    return parsed;
+  };
   const retrievals = jsonl('retrieval-results.jsonl');
+  const cliIds = new Set(), cliCommands = new Set(), searches = new Map(), notes = new Map(), usedCalls = new Set();
   for (const result of retrievals) {
     assert.ok(ids.has(result.query_id) && results.has(result.command_id), 'Retrieval result has missing query/command link');
-    if (result.channel.startsWith('mcp')) {
-      assert.ok(calls.has(result.call_id), 'Retrieval result has missing MCP call');
-      assert.equal(calls.get(result.call_id).command_id, result.command_id, 'Retrieval result changed MCP session');
-      assert.equal(calls.get(result.call_id).query_id, result.query_id, 'Retrieval result changed MCP query');
+    assert.ok(['cli', 'mcp', 'mcp-note'].includes(result.channel), 'Unknown retrieval channel');
+    const command = results.get(result.command_id);
+    const query = queriesById.get(result.query_id);
+    if (result.channel === 'cli') {
+      assert.equal(command.kind, 'query', 'CLI retrieval linked to wrong command kind');
+      assert.ok(!cliIds.has(result.query_id) && !cliCommands.has(command.id), 'Duplicate CLI retrieval receipt');
+      assert.equal(command.argv.at(-1), query.query, 'CLI retrieval query differs from command');
+      assert.equal(result.classification, command.classification, 'CLI retrieval classification differs');
+      assert.equal(result.outcome, command.outcome, 'CLI retrieval outcome differs');
+      assert.deepEqual(result.stdout, command.stdout, 'CLI retrieval stdout differs');
+      assert.deepEqual(result.stderr, command.stderr, 'CLI retrieval stderr differs');
+      cliIds.add(result.query_id); cliCommands.add(command.id);
+      continue;
+    }
+    assert.equal(command.kind, 'mcp', 'MCP retrieval linked to wrong command kind');
+    assert.ok(calls.has(result.call_id) && !usedCalls.has(result.call_id), 'Missing or duplicate MCP retrieval call');
+    const call = calls.get(result.call_id);
+    assert.equal(call.command_id, result.command_id, 'Retrieval result changed MCP session');
+    assert.equal(call.query_id, result.query_id, 'Retrieval result changed MCP query');
+    assert.equal(result.classification, 'EXECUTED', 'Invalid MCP retrieval classification');
+    assert.equal(result.outcome, 'returned', 'Invalid MCP retrieval outcome');
+    const payload = successfulPayload(call);
+    if (result.channel === 'mcp') {
+      const k = query.k ?? 10;
+      assert.equal(call.request.name, k <= 20 ? 'search_with_context' : 'search', 'MCP search tool differs from query contract');
+      assert.equal(call.request.arguments.query, query.query, 'MCP request query differs');
+      assert.equal(call.request.arguments.k, k, 'MCP request limit differs');
+      assert.ok(Array.isArray(payload) && payload.length <= k &&
+        payload.every((hit) => typeof hit?.id === 'string' && hit.id), 'Invalid MCP search payload');
+      assert.deepEqual(result.results, payload, 'MCP search payload differs from recorded response');
+      assert.ok(!searches.has(result.query_id), 'Duplicate MCP search receipt');
+      searches.set(result.query_id, { result, payload });
+    } else {
+      assert.equal(call.request.name, 'get_note', 'MCP note receipt linked to wrong tool');
+      assert.ok(!Array.isArray(payload) && payload.id === call.request.arguments.id, 'MCP note ID differs from request');
+      assert.deepEqual(result.result, payload, 'MCP note payload differs from recorded response');
+      assert.ok(!notes.has(result.query_id), 'Duplicate MCP note receipt');
+      notes.set(result.query_id, { result, payload });
+    }
+    usedCalls.add(result.call_id);
+  }
+  for (const id of ids) assert.ok(cliIds.has(id), 'Missing CLI retrieval receipt');
+  for (const [id, note] of notes) {
+    const search = searches.get(id);
+    assert.ok(search && search.payload[0]?.id === note.payload.id &&
+      search.result.command_id === note.result.command_id, 'MCP note is not the recorded top search hit');
+  }
+  const mcpSucceeded = [...results.values()].some((item) => item.kind === 'mcp' && item.outcome === 'succeeded');
+  if (mcpSucceeded) {
+    for (const call of calls.values()) {
+      if (results.get(call.command_id).outcome !== 'succeeded') continue;
+      successfulPayload(call);
+    }
+    for (const id of ids) {
+      const search = searches.get(id);
+      assert.ok(search && results.get(search.result.command_id).outcome === 'succeeded', 'Missing successful MCP retrieval receipt');
+      if (search.payload.length) assert.ok(notes.has(id), 'Missing top-note MCP receipt');
     }
   }
-  for (const id of ids) assert.ok(retrievals.some((item) => item.query_id === id && item.channel === 'cli'), 'Missing CLI retrieval receipt');
-  if ([...results.values()].some((item) => item.kind === 'mcp' && item.outcome === 'succeeded')) {
-    for (const id of ids) assert.ok(retrievals.some((item) => item.query_id === id && item.channel === 'mcp'), 'Missing MCP retrieval receipt');
-  }
+  // These are comparisons of captured IDs, not independent semantic or citation verification.
+  const mcpScores = [...searches].map(([id, { payload }]) => {
+    const expected = new Set(queriesById.get(id).expected_ids);
+    const returned = payload.map((hit) => hit.id);
+    const rank = returned.findIndex((hit) => expected.has(hit)) + 1;
+    return { recall: expected.size ? [...expected].filter((hit) => returned.includes(hit)).length / expected.size : 0,
+      mrr: rank ? 1 / rank : 0 };
+  });
+  const mcpGolden = {
+    scope: 'captured_mcp_hit_ids_only',
+    evaluated_queries: mcpScores.length,
+    total_queries: ids.size,
+    complete: mcpSucceeded && mcpScores.length === ids.size,
+    mean_recall_at_k: mcpScores.length ? mcpScores.reduce((sum, score) => sum + score.recall, 0) / mcpScores.length : null,
+    mean_mrr: mcpScores.length ? mcpScores.reduce((sum, score) => sum + score.mrr, 0) / mcpScores.length : null,
+  };
   const okf = json('okf-conformance.json');
   if (okf.receipt) assert.equal({ pass: 0, fail: 1, error: 2 }[okf.receipt.status], results.get(okf.command_id).exit_code, 'OKF receipt contradicts actual exit');
   for (const kind of requireSuccess) {
     const matching = [...results.values()].filter((item) => item.kind === kind);
     assert.ok(matching.length && matching.every((item) => item.outcome === 'succeeded'), `Required execution did not succeed: ${kind}`);
+    if (kind === 'index') {
+      assert.equal(indexed.outcome, 'succeeded', 'Required index reconciliation did not succeed');
+      assert.equal(results.get(indexed.command_id).outcome, 'succeeded', 'Required index receipt links to a failed command');
+      assert.notEqual(manifest.source_inputs_unchanged, false, 'Source inputs changed during indexing audit');
+    }
+    if (kind === 'mcp') assert.ok(mcpGolden.complete, 'Required MCP receipt coverage is incomplete');
     if (kind === 'eval') assert.equal(json('test-results.json').outcome, 'passed', 'Golden expectations did not pass');
   }
   return { status: 'pass', scope: 'artifact_integrity_and_receipt_linkage_only',
     execution_classification: manifest.classification, commands: results.size, mcp_calls: calls.size,
+    cli_golden_outcome: json('test-results.json').outcome, mcp_golden: mcpGolden,
     authenticity_verified: false, results_independently_verified: false };
 }
 
