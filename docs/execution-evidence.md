@@ -51,7 +51,14 @@ Adding `eval` requires the **CLI** golden expectations to pass; adding `okf`
 requires that compatibility baseline to pass. The verifier reports the CLI
 golden outcome separately from recall/MRR computed over captured MCP hit IDs.
 These are receipt consistency and captured ranking checks, not independent
-semantic or citation verification.
+semantic or citation verification. The verifier also compares CLI evaluation
+and OKF JSON to their captured stdout, recomputes golden recall and MRR from
+the recorded IDs, checks the inventory digest and explicit input stability,
+checks recorded Git revision/state against their command output when present,
+and requires a successful MCP session to identify the indexed vault and note
+count. Redacted output that cannot be reconciled is not accepted as success.
+Passing structural checks never authenticates an independently resealed,
+internally coherent fabrication.
 
 ## Source provenance
 
