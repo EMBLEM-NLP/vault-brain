@@ -183,6 +183,33 @@ test('runner blocks a symlinked index directory before writing through it', () =
   assert.equal(ARTIFACTS.every((name) => readFileSync(path.join(out, name)) !== undefined), true);
 });
 
+test('runner inventories hidden Markdown notes and ordinary vault directories', () => {
+  const root = fixture(), vault = path.join(root, 'vault');
+  const sampleManifest = new URL('../examples/sample-vault/.brain/manifest.yaml', import.meta.url);
+  mkdirSync(path.join(vault, '.brain'));
+  writeFileSync(path.join(vault, '.brain', 'manifest.yaml'), readFileSync(sampleManifest));
+  writeFileSync(path.join(vault, '.reference.md'), '# Inventorysentinel\n');
+  mkdirSync(path.join(vault, '.ignored'));
+  writeFileSync(path.join(vault, '.ignored', 'Ignored.md'), '# Ignored\n');
+  mkdirSync(path.join(vault, 'dist'));
+  writeFileSync(path.join(vault, 'dist', 'Reference.md'), '# Distribution reference\n');
+
+  const queries = path.join(root, 'queries.json');
+  writeFileSync(queries, JSON.stringify([{ query: 'inventorysentinel', expected_ids: ['.reference'] }]));
+  const out = path.join(root, 'audit');
+  const entry = fileURLToPath(new URL('../scripts/execution-audit.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [entry, '--vault', vault, '--out', out, '--queries', queries], {
+    encoding: 'utf8', timeout: 30_000,
+  });
+  assert.equal(run.status, 1, run.stderr);
+  const index = JSON.parse(readFileSync(path.join(out, 'indexed-documents.json'), 'utf8'));
+  assert.equal(index.outcome, 'succeeded');
+  assert.deepEqual(index.documents.map(({ file }) => file), ['.reference.md', 'dist/Reference.md']);
+  const result = verifyBundle(out, { requireSuccess: ['index', 'query', 'mcp', 'eval'] });
+  assert.equal(result.cli_golden_outcome, 'passed');
+  assert.equal(result.execution_classification, 'FAILED');
+});
+
 test('zero-exit index cannot pass required-success after failed reconciliation', async () => {
   const { bundle, manifest } = await completeFixture();
   assert.equal(verifyBundle(bundle.dir, { requireSuccess: ['index'] }).status, 'pass');

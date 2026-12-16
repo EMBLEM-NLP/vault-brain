@@ -52,11 +52,14 @@ function inventory(root) {
   }
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (entry.name.startsWith('.') || ['node_modules', 'dist', '_quartz', 'scripts'].includes(entry.name)) continue;
+      // Match the vault loader: these exclusions apply to directories only.
+      const ignoredDirectory = entry.name.startsWith('.') || ['node_modules', '_quartz', 'scripts'].includes(entry.name);
       const absolute = path.join(dir, entry.name);
-      if (entry.isSymbolicLink()) throw new Error(`Vault symlinks are not accepted: ${path.relative(root, absolute)}`);
-      if (entry.isDirectory()) walk(absolute);
-      else if (entry.isFile() && entry.name.endsWith('.md') && !['README.md', 'CLAUDE.md', 'AGENTS.md'].includes(entry.name)) {
+      if (entry.isDirectory()) {
+        if (!ignoredDirectory) walk(absolute);
+      } else if (entry.isSymbolicLink() && (!ignoredDirectory || entry.name.endsWith('.md'))) {
+        throw new Error(`Vault symlinks are not accepted: ${path.relative(root, absolute)}`);
+      } else if (entry.isFile() && entry.name.endsWith('.md') && !['README.md', 'CLAUDE.md', 'AGENTS.md'].includes(entry.name)) {
         const bytes = readFileSync(absolute);
         files.push({ path: path.relative(root, absolute).split(path.sep).join('/'), bytes: bytes.length, sha256: sha256(bytes) });
       }
