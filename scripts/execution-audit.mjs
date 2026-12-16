@@ -50,16 +50,20 @@ function inventory(root) {
     const stat = lstatSync(path.join(root, name), { throwIfNoEntry: false });
     if (stat?.isSymbolicLink()) throw new Error(`Vault contract/index path must not be a symlink: ${name}`);
   }
+  const contract = path.join(root, '.brain/manifest.yaml');
+  const standaloneOkf = !existsSync(contract);
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      // Match the vault loader: these exclusions apply to directories only.
+      if (standaloneOkf && entry.name.startsWith('.')) continue;
+      // The manifest-backed loader applies these exclusions to directories only.
       const ignoredDirectory = entry.name.startsWith('.') || ['node_modules', '_quartz', 'scripts'].includes(entry.name);
       const absolute = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!ignoredDirectory) walk(absolute);
-      } else if (entry.isSymbolicLink() && (!ignoredDirectory || entry.name.endsWith('.md'))) {
+        if (standaloneOkf || !ignoredDirectory) walk(absolute);
+      } else if (entry.isSymbolicLink() && (standaloneOkf || !ignoredDirectory || entry.name.endsWith('.md'))) {
         throw new Error(`Vault symlinks are not accepted: ${path.relative(root, absolute)}`);
-      } else if (entry.isFile() && entry.name.endsWith('.md') && !['README.md', 'CLAUDE.md', 'AGENTS.md'].includes(entry.name)) {
+      } else if (entry.isFile() && (standaloneOkf ||
+        (entry.name.endsWith('.md') && !['README.md', 'CLAUDE.md', 'AGENTS.md'].includes(entry.name)))) {
         const bytes = readFileSync(absolute);
         files.push({ path: path.relative(root, absolute).split(path.sep).join('/'), bytes: bytes.length, sha256: sha256(bytes) });
       }
@@ -67,8 +71,7 @@ function inventory(root) {
   };
   walk(root);
   // Read the exact contract file; never scan the generated .brain directory.
-  const contract = path.join(root, '.brain/manifest.yaml');
-  if (existsSync(contract)) {
+  if (!standaloneOkf) {
     if (lstatSync(contract).isSymbolicLink()) throw new Error('Vault manifest must not be a symlink');
     const bytes = readFileSync(contract);
     files.push({ path: '.brain/manifest.yaml', bytes: bytes.length, sha256: sha256(bytes) });

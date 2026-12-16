@@ -302,6 +302,31 @@ async function main() {
     });
   });
 
+  await check('cli-queries-the-current-okf-concepts', 'required', async () => {
+    const mutable = path.join(workspace, 'edited-bundle');
+    await fixture(mutable, {
+      'retiring.md': concept('Retiring', 'retiredcanary'),
+      'current.md': concept('Current', 'oldcanary'),
+    });
+    requireSuccess(run(['index', mutable], workspace));
+    const before = run(['query', mutable, 'retiredcanary'], workspace);
+    requireSuccess(before);
+    assert.match(before.stdout, /retiring/);
+    await rm(path.join(mutable, 'retiring.md'));
+    await fixture(mutable, {
+      'index.md': '# Bundle index\n\n- [Current](current.md) - Include retiredcanary in the catalogue.\n',
+      'current.md': concept('Current', 'newcanary'),
+    });
+    for (const query of ['retiredcanary', 'oldcanary']) {
+      const result = run(['query', mutable, query], workspace);
+      requireSuccess(result);
+      assert.match(result.stdout, /0 result\(s\)/);
+    }
+    const after = run(['query', mutable, 'newcanary'], workspace);
+    requireSuccess(after);
+    assert.match(after.stdout, /current/);
+  });
+
   let downstream;
   await check('tldw-fixture-producer', 'producer', async () => {
     downstream = await validateFixture();

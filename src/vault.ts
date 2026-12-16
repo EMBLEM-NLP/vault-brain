@@ -65,6 +65,7 @@ export async function loadVault(root: string): Promise<VaultModel> {
     }
     return {
       root,
+      standaloneOkf: true,
       manifest: bundle.manifest,
       notes: bundle.notes,
       byPath: new Map(bundle.notes.map((n) => [n.path, n])),

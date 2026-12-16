@@ -31,6 +31,7 @@ export interface Note {
 
 export interface VaultModel {
   root: string;
+  standaloneOkf?: true;
   manifest: Manifest;
   notes: Note[];
   byId: Map<string, Note>;

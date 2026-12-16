@@ -48,6 +48,8 @@ fixture receipt, and tarball SHA-256 even when checks fail.
   with no root index. They check exact Markdown links and path fields,
   duplicate basenames, encoding, references, out-of-bundle targets, and
   symlink containment. The bundle-mode reader skips symlinks.
+- CLI queries check the current concept snapshot after edits, including notes
+  that become reserved or stop qualifying as concepts.
 - The TL;DW.md producer check verifies original cues, frame evidence, internal
   links, and hashes independently. The consumer check verifies indexing and
   retrieval, copies an exact heading citation through MCP, distinguishes

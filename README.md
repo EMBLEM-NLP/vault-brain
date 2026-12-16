@@ -167,6 +167,8 @@ its configured link rules. In standalone bundles, Markdown links and OKF
 path fields resolve from the containing file or the bundle root. Concept IDs
 use URI-encoded paths without the `.md` suffix. Search sections returns the
 exact ID to pass to `get_note`, including its heading anchor.
+For standalone bundles, `query` searches the current in-memory concept snapshot.
+Use `index` or `eval --db` to build a SQLite index.
 
 The [release gate](docs/okf-consumer-gate.md) checks the installed package
 with a synthetic baseline and the [TL;DW.md fixture](examples/tldw-okf/README.md).
