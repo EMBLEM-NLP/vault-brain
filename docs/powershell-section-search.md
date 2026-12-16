@@ -43,16 +43,23 @@ and do not treat these results as completion of
 
 The same tool accepts `include_status: true` to return an object instead of the
 default array. Clients opting in can distinguish `exact` (a verified heading for
-a recognized single intent), `ranked` (candidates, not a verified answer),
+a user-supplied cmdlet and parameter), `ranked` (candidates, not a verified answer),
 `clarify`, `source-missing`, `not-documented`, `reference-incomplete`, and
 `no-match`. Actual tool errors are still errors, not an empty or absent source.
 For `clarify`, show the returned question rather than making an assumption.
 No changes are needed for clients using the default array response.
 
 Some opposing operations now bind to a documented parameter before ranking.
+An inferred heading remains a ranked candidate even when its anchor exists.
 This fixes the original remote-copy direction, negative scalar membership and
 header-suppression examples. The next frozen 12-positive set still had only
 4 exact first citations and 9 in the top three; two of three outcome controls
 passed (unsupported and missing source). The vague third query returned no
 hits but did not ask for clarification. Do not enable by default or use the
 top-ranked result as an automatic citation.
+
+A separate frozen prototype reached 12/12 on the examples used for tuning but
+only 4/12 first citations and 6/12 top three on a new independent set, versus
+3/12 and 5/12 at this baseline. Both had three first-result contrast errors.
+That prototype was not included. These results do not support merging or
+promoting inferred answers to exact.

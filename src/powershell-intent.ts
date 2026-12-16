@@ -102,7 +102,9 @@ export function resolvePowerShellSection(model: VaultModel, query: string, limit
   }
   const resolved = intent && 'pair' in intent ? findPowerShellPair(model, intent.pair) : explicit;
   switch (resolved.kind) {
-    case 'match': return { status: 'exact', hits: [resolved.hit] };
+    case 'match': return intent
+      ? { status: 'ranked', hits: [resolved.hit], message: 'This heading is a candidate inferred from your wording. Verify it matches the requested operation.' }
+      : { status: 'exact', hits: [resolved.hit] };
     case 'not-in-corpus': return { status: 'source-missing', hits: [], message: 'The relevant cmdlet reference was not found in this vault.' };
     case 'parameter-not-documented': return { status: 'not-documented', hits: [], message: 'The parameter was not found in this cmdlet reference. This is not a claim about other versions or providers.' };
     case 'incomplete-reference': return { status: 'reference-incomplete', hits: [], message: 'The matching reference is incomplete or ambiguous.' };

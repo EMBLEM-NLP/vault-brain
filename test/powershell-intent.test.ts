@@ -24,7 +24,7 @@ const model: VaultModel = {
 };
 const check = (query: string, id: string) => {
   const result = resolvePowerShellSection(model, query, 3);
-  assert.equal(result.status, 'exact');
+  assert.equal(result.status, 'ranked');
   assert.deepEqual(result.hits.map(hit => hit.id), [id]);
 };
 test('binds a remote endpoint to source or destination independently of copy phrasing', () => {
@@ -49,4 +49,13 @@ test('distinguishes absent source, unsupported switch, and ambiguous combination
 test('never guesses a command from a bare topic; still handles a stated omission', () => {
   assert.equal(resolvePowerShellSection(model, 'alternate data stream', 3).status, 'clarify');
   check('Display a table but omit the header row.', 'format-table#hidetableheaders');
+});
+
+test('reserves exact status for a documented user-supplied pair, not inferred intent', () => {
+  const explicit = resolvePowerShellSection(model, 'Copy-Item -FromSession', 3);
+  const prose = resolvePowerShellSection(model, 'Send the file from a remote session to my laptop.', 3);
+  assert.equal(explicit.status, 'exact');
+  assert.equal(prose.status, 'ranked');
+  assert.equal(prose.hits[0]?.id, explicit.hits[0]?.id);
+  assert.match(prose.message ?? '', /candidate inferred/);
 });
