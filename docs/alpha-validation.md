@@ -9,11 +9,10 @@ separately from an authorized environment.
 ## Two-vault citation check
 
 On separate disposable copies of the vaults, choose one known source and a
-unique ATX heading (level 2–6) with nonempty text for each test. Index each copy,
-then repeat the following for each case:
+unique ATX heading (level 2–6) with nonempty text for each test. The MCP session
+searches each vault in memory. Run the checker for each case.
 
 ```sh
-npm run index -- /absolute/path/to/vault-copy
 node scripts/check-heading-citation.mjs /absolute/path/to/vault-copy \
   "query terms" "folder/note.md" "note-id" "Exact heading" "exact-heading"
 ```
