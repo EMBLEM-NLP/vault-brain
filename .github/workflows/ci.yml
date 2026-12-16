@@ -7,7 +7,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        id: checkout
       - uses: actions/setup-node@v4
+        id: node
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run typecheck
@@ -20,3 +22,27 @@ jobs:
           npm run query -- examples/sample-vault "store a preset"
           npm run eval -- examples/sample-vault examples/golden-queries.json --db
           node scripts/check-heading-citation.mjs examples/sample-vault "store syntax" Keywords/Store.md key_keyword_store Syntax syntax
+      - name: Capture execution evidence for the public sample
+        id: evidence
+        if: ${{ always() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
+        # The existing OKF baseline is expected to fail. Preserve its actual exit.
+        continue-on-error: true
+        run: >-
+          node scripts/execution-audit.mjs
+          --vault examples/sample-vault
+          --out "${RUNNER_TEMP}/vault-brain-execution-evidence"
+          --queries examples/golden-queries.json
+      - name: Verify evidence integrity and required sample executions
+        if: ${{ always() && steps.evidence.outcome != 'skipped' }}
+        run: >-
+          node scripts/verify-execution-audit.mjs
+          "${RUNNER_TEMP}/vault-brain-execution-evidence"
+          --require-success index,query,mcp,eval
+      - name: Upload public sample evidence, including failures
+        if: ${{ always() && steps.evidence.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: execution-evidence-sample-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vault-brain-execution-evidence
+          if-no-files-found: error
+          retention-days: 14

@@ -141,6 +141,15 @@ any title-based relation.
 
 See the [Vault Brain vault contract](docs/vault-contract.md) for manifest configuration and the [changelog](CHANGELOG.md) for release notes.
 
+### Retain execution evidence
+
+Use `npm run audit:execution` to capture a fresh indexing, CLI/MCP retrieval,
+golden-query and OKF audit with timestamps, source hashes and actual failures.
+Run `npm run audit:verify` separately to check the resulting bundle's integrity.
+See the [execution evidence contract](docs/execution-evidence.md) for arguments,
+artifact meanings, privacy boundaries and the distinction between execution and
+independent verification. Public CI retains evidence for the bundled sample.
+
 ## Open Knowledge Format (OKF)
 
 Vault Brain currently requires its own Markdown vault manifest. The manifest

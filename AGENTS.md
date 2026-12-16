@@ -24,6 +24,24 @@ A vault is described by its own `.brain/manifest.yaml` (frontmatter schema, link
 taxonomy, typed relations, retrieval policy). The brain is vault-agnostic: point it at any
 manifest-conformant vault.
 
+## Execution evidence for agent reports
+
+Agent-reported indexing, retrieval and conformance audits MUST retain an execution
+bundle using `npm run audit:execution`, followed by the separate
+`npm run audit:verify` command. Follow [the evidence contract](docs/execution-evidence.md).
+Record the bundle run ID, source revision, operation IDs and actual failures in the
+report. Raw CLI use does not automatically create this bundle.
+
+Use `PROPOSED`, `REPORTED`, `EXECUTED`, `VERIFIED`, `REPRODUCED`, `BLOCKED`, or
+`FAILED` precisely. An execution receipt is not independent result verification;
+successful hashing cannot promote a failed check. Missing historical logs remain
+`REPORTED — EXECUTION UNVERIFIED`; a new run has its own identity and dates.
+
+Use disposable vault copies for audits. Keep private vault text, MCP responses and
+paths out of public commits, PR bodies and CI uploads. Public CI captures only the
+bundled sample. Never invent a receipt, omit a failed operation, dump credentials,
+or substitute an assistant's narrative for captured execution evidence.
+
 ---
 
 ## Context7 (MCP: `resolve-library-id` + `query-docs`)
