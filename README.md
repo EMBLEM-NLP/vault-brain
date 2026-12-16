@@ -83,17 +83,23 @@ printing the source text. See [alpha validation](docs/alpha-validation.md) to
 repeat this with separate disposable vault copies.
 
 For heading-level evaluation, use `--sections` with a vault configured for
-`retrieval.chunk: by-heading`. The evaluator compares IDs exactly. Use the
-`noteId#anchor` returned by `search_sections` to label a specific heading, and
-reserve `expected_parent` for note-level evaluation. The bundled golden queries
-label whole notes. To score the **Syntax** heading, save this as `sections.json`.
+`retrieval.chunk: by-heading`. Label exact headings in `expected_section_ids`
+using the `noteId#anchor` returned by `search_sections`. The evaluator uses
+`expected_ids` for note-level targets and accepts section IDs there in existing
+section-only golden files. In both modes, `expected_parent` checks the outgoing
+parent relation of the top result's note.
 
-```json
-[{ "query": "store syntax", "expected_ids": ["key_keyword_store#syntax"], "k": 5 }]
-```
+Mark unsupported queries with `"no_answer": true` and empty target lists. An
+empty target list for the selected mode is also treated as a no-answer control.
+The report counts controls with zero hits in `rejection_rate` and computes
+recall and mean reciprocal rank over queries with expected hits.
+
+The bundled section fixture covers the **Syntax** heading and an unsupported
+query. Run it with in-memory retrieval and with SQLite FTS5.
 
 ```sh
-npm run eval -- examples/sample-vault sections.json --db --sections
+npm run eval -- examples/sample-vault examples/golden-sections.json --sections
+npm run eval -- examples/sample-vault examples/golden-sections.json --db --sections
 ```
 
 ### Use the private grandMA2 vault
