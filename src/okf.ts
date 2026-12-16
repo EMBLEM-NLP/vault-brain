@@ -1,13 +1,10 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import MarkdownIt from 'markdown-it';
+import { parseMarkdown } from './markdown.js';
 import YAML, { isMap } from 'yaml';
 import type { Manifest, Note } from './types.js';
 
 type Fields = Record<string, unknown>;
-
-const markdown = new MarkdownIt('commonmark', { html: true });
-markdown.normalizeLink = (url) => url;
 
 function string(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length ? value : undefined;
@@ -69,7 +66,7 @@ export function resolveOkfPath(target: string, from: string): string | undefined
 }
 
 function markdownTargets(body: string): string[] {
-  return markdown.parse(body, {}).flatMap((block) =>
+  return parseMarkdown(body).flatMap((block) =>
     (block.children ?? []).flatMap((token) => {
       const target = token.type === 'link_open' ? string(token.attrGet('href')) : undefined;
       return target ? [target] : [];

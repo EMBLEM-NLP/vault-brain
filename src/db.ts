@@ -100,10 +100,13 @@ export function openDb(vaultRoot: string): Database.Database {
   return db;
 }
 
-function fileHash(absPath: string): string {
+// A parser change must refresh derived rows even when the source file is unchanged.
+const INDEX_FORMAT = 'commonmark-code-boundaries-v1';
+
+function fileHash(absPath: string, doChunk: boolean): string {
   try {
     const s = statSync(absPath);
-    return createHash('sha1').update(`${s.mtimeMs}:${s.size}`).digest('hex');
+    return createHash('sha1').update(`${INDEX_FORMAT}:${doChunk}:${s.mtimeMs}:${s.size}`).digest('hex');
   } catch {
     return '';
   }
@@ -151,7 +154,7 @@ function writeStmts(db: Database.Database): WriteStmts {
 
 /** Write one note's row + FTS + links (+ section chunks) if its file hash changed. */
 function writeOne(s: WriteStmts, vaultRoot: string, n: Note, doChunk: boolean): boolean {
-  const hash = fileHash(path.join(vaultRoot, n.file));
+  const hash = fileHash(path.join(vaultRoot, n.file), doChunk);
   const existing = s.getNote.get(n.id);
   if (existing?.file_hash === hash) return false;
   s.upsertNote.run(n.id, n.path, n.title, n.type, n.summary, n.body, hash);

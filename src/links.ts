@@ -1,3 +1,19 @@
+import { lineOffsets, parseMarkdown } from './markdown.js';
+
+// Keep vault-specific link syntax and resolution. Scan separate source ranges
+// so an opening bracket cannot match a closing bracket across a code block.
+function* linkMatches(body: string, pattern: RegExp) {
+  if (!body.includes('[')) return;
+  const offsets = lineOffsets(body);
+  let start = 0;
+  for (const block of parseMarkdown(body)) {
+    if ((block.type !== 'fence' && block.type !== 'code_block') || !block.map) continue;
+    yield* body.slice(start, offsets[block.map[0]]).matchAll(pattern);
+    start = offsets[block.map[1]];
+  }
+  yield* body.slice(start).matchAll(pattern);
+}
+
 /** A single [[wikilink]] occurrence. */
 export interface WikiLink {
   target: string;
@@ -9,9 +25,7 @@ const WIKILINK_RE = /\[\[([^\]]+?)\]\]/g;
 /** Extract all [[wikilinks]] from a note body. */
 export function parseWikilinks(body: string): WikiLink[] {
   const out: WikiLink[] = [];
-  const re = new RegExp(WIKILINK_RE.source, 'g');
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(body)) !== null) {
+  for (const m of linkMatches(body, WIKILINK_RE)) {
     const noAlias = m[1].split('|')[0];
     const [target, anchor] = noAlias.split('#');
     if (target.trim()) out.push({ target: target.trim(), anchor: anchor?.trim() });
@@ -55,9 +69,7 @@ const MDLINK_RE = /\[[^\]]*\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
  */
 export function parseCommonMarkLinks(body: string): MdLink[] {
   const out: MdLink[] = [];
-  const re = new RegExp(MDLINK_RE.source, 'g');
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(body)) !== null) {
+  for (const m of linkMatches(body, MDLINK_RE)) {
     let target = m[1].trim();
     if (/^(https?:|mailto:|#)/i.test(target)) continue;
     target = target.split('#')[0].replace(/\.md$/i, '');
