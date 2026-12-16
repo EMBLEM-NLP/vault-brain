@@ -1,55 +1,62 @@
-# OKF consumer acceptance gate
+# OKF v0.3 release gate
 
-This is a **synthetic compatibility baseline**, not an OKF bundle validator, a
-producer/export test, or full consumer certification. It does not add OKF support
-to the engine.
-
-The target is [Open Knowledge Format v0.3 at revision 527e81a](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md).
-This is the upstream v0.3 text, pinned rather than tracking its default branch.
-v0.3 explicitly defines consumer conformance (section 11.2) and exact link
-resolution (section 6). Earlier exploration targeted v0.1; it is not evidence
-that this v0.3 baseline passes.
+Public release requires a passing consumer run from an installed Vault Brain
+tarball. The gate pins [OKF v0.3 at revision 527e81a](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md).
+[Issue #7](https://github.com/EMBLEM-NLP/vault-brain/issues/7) tracks consumer
+conformance. [Issue #56](https://github.com/EMBLEM-NLP/vault-brain/issues/56)
+tracks the original, synthetic TL;DW.md bundle.
 
 ## Run
 
-Use the same checkout and Node.js setup as the engine. After installing its
-locked dependencies:
+Use the repository's supported Node.js version and locked dependencies.
 
 ```sh
 npm ci
+npm run check:tldw-fixture
 npm run check:okf
-# JSON receipt without npm's script banner:
-npm run --silent check:okf
+npm run build
 ```
 
-No credentials, network calls, private vault, or submodule are needed for the
-check. The harness creates disposable fixtures and launches the actual local
-`index`, `query`, and MCP stdio `serve` commands from outside the checkout.
-It reads the public MCP `get_note` response, not internal parser functions.
+The first check validates the fixture and records its file hashes. The second
+exercises source-mode CLI and MCP. For release verification, build and pack the
+candidate, install the tarball in an empty directory with production dependencies,
+and supply its CLI entry point:
 
-| Exit | Receipt | Meaning                                                                                                                      |
-| ---: | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
-|    0 | `pass`  | Every required check in this profile passed. This is not full OKF compliance.                                                |
-|    1 | `fail`  | Engine controls passed, but at least one required OKF check failed. This is expected until the engine supports this profile. |
-|    2 | `error` | The ordinary engine controls or harness setup failed, so no OKF compatibility conclusion can be drawn.                       |
+```sh
+release_dir="$(mktemp -d)"
+npm pack --pack-destination "$release_dir"
+npm install --prefix "$release_dir/install" --omit=dev "$release_dir"/vault-brain-*.tgz
+npm run --silent check:okf -- --cli "$release_dir/install/node_modules/vault-brain/dist/src/cli.js"
+```
 
-The healthy-engine controls exercise real CLI indexing, retrieval and MCP
-wikilink resolution. The required fixture uses only OKF files, without a
-`.brain/manifest.yaml`. It checks CLI indexing and retrieval, MCP loading,
-preservation of the fixture's unknown type and extension key, exclusion of
-root/nested `index.md` and `log.md` and supporting Markdown from concept lookup,
-and exact links through sibling, root, parent, percent-encoded and
-reference-style Markdown paths. Duplicate basenames, broken links, a
-wrong-case path, a path outside the bundle and link-like inline code are
-negative controls.
+The gate copies bundles into a temporary directory and launches the actual CLI
+and read-only stdio MCP from outside the checkout. Run it with public or
+synthetic material. GitHub Actions keeps the installed-package receipt,
+fixture receipt, and tarball SHA-256 even when checks fail.
 
-If raw MCP loading fails, the harness also runs the fixture with a Vault Brain
-manifest to expose downstream problems. These `diagnostic` checks **never**
-upgrade a failing required profile to a pass. Their only purpose is to
-separate the missing raw-bundle entry point from graph behavior.
+| Exit | Receipt | Meaning |
+| --- | --- | --- |
+| 0 | `pass` | The engine controls, required consumer checks, and fixture checks passed. |
+| 1 | `fail` | At least one required standalone or fixture check failed. |
+| 2 | `error` | The engine controls or gate setup failed. |
 
-This baseline does not cover all CommonMark or metadata combinations, provenance
-and lifecycle semantics (including freshness and trust-tier computation), all
-path fields, attested computations, write-back/round-tripping, or any real
-content-vault results. The separate `npm test` suite is not changed to depend
-on this intentionally failing gate.
+## Coverage and contract
+
+- Manifest-backed CLI and MCP are regression controls.
+- Standalone bundle checks cover concept discovery, unknown types and keys,
+  scalar tags, current verification, stale and malformed dates, and bundles
+  with no root index. They check exact Markdown links and path fields,
+  duplicate basenames, encoding, references, out-of-bundle targets, and
+  symlink containment. The bundle-mode reader skips symlinks.
+- CLI queries check the current concept snapshot after edits, including notes
+  that become reserved or stop qualifying as concepts.
+- The TL;DW.md producer check verifies original cues, frame evidence, internal
+  links, and hashes independently. The consumer check verifies indexing and
+  retrieval, copies an exact heading citation through MCP, distinguishes
+  repeated headings by anchor, and expects a typed error for a missing anchor.
+- The reader exposes raw source metadata and advisory lifecycle and trust
+  signals. It does not evaluate metrics or execute an executor or attester.
+  The release checks cover this read-only profile. Broader provenance and
+  attestation workflows have their own acceptance criteria.
+
+Fixtures and artifacts from this gate use no private grandMA2 content.

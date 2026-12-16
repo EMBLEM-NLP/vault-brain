@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { mkdirSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -84,7 +84,16 @@ export function createSchema(db: Database.Database): void {
 export function openDb(vaultRoot: string): Database.Database {
   const DB = loadDatabase();
   const dbPath = path.join(vaultRoot, '.brain', 'vault-brain.sqlite');
-  mkdirSync(path.dirname(dbPath), { recursive: true });
+  const dir = path.dirname(dbPath);
+  const directory = lstatSync(dir, { throwIfNoEntry: false });
+  if (directory && !directory.isDirectory()) {
+    throw new Error('Vault index needs a regular .brain directory inside the vault');
+  }
+  mkdirSync(dir, { recursive: true });
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const existing = lstatSync(dbPath + suffix, { throwIfNoEntry: false });
+    if (existing && !existing.isFile()) throw new Error('Vault index needs regular SQLite files');
+  }
   const db = new DB(dbPath);
   db.pragma('journal_mode = WAL');
   createSchema(db);

@@ -201,13 +201,33 @@ test('runner inventories hidden Markdown notes and ordinary vault directories', 
   const run = spawnSync(process.execPath, [entry, '--vault', vault, '--out', out, '--queries', queries], {
     encoding: 'utf8', timeout: 30_000,
   });
-  assert.equal(run.status, 1, run.stderr);
+  assert.equal(run.status, 0, run.stderr);
   const index = JSON.parse(readFileSync(path.join(out, 'indexed-documents.json'), 'utf8'));
   assert.equal(index.outcome, 'succeeded');
   assert.deepEqual(index.documents.map(({ file }) => file), ['.reference.md', 'dist/Reference.md']);
-  const result = verifyBundle(out, { requireSuccess: ['index', 'query', 'mcp', 'eval'] });
+  const result = verifyBundle(out, { requireSuccess: ['index', 'query', 'mcp', 'eval', 'okf'] });
   assert.equal(result.cli_golden_outcome, 'passed');
-  assert.equal(result.execution_classification, 'FAILED');
+  assert.equal(result.execution_classification, 'EXECUTED');
+});
+
+test('standalone OKF evidence inventories typed README concepts and bundle assets', () => {
+  const root = fixture(), vault = path.join(root, 'vault');
+  writeFileSync(path.join(vault, 'README.md'), '---\ntype: Tutorial\n---\n# Reviewsentinel\n');
+  writeFileSync(path.join(vault, 'index.md'), '# Bundle index\n\n- [Tutorial](README.md) - Tutorial concept.\n');
+  writeFileSync(path.join(vault, 'cues.vtt'), 'WEBVTT\n');
+  writeFileSync(path.join(vault, '.local.md'), '---\ntype: Note\n---\n# Hidden\n');
+  const queries = path.join(root, 'queries.json');
+  writeFileSync(queries, JSON.stringify([{ query: 'reviewsentinel', expected_ids: ['README'] }]));
+  const out = path.join(root, 'audit');
+  const entry = fileURLToPath(new URL('../scripts/execution-audit.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [entry, '--vault', vault, '--out', out, '--queries', queries], {
+    encoding: 'utf8', timeout: 30_000,
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const index = JSON.parse(readFileSync(path.join(out, 'indexed-documents.json'), 'utf8'));
+  assert.deepEqual(index.documents.map(({ file }) => file), ['README.md']);
+  assert.deepEqual(index.input_files.map(({ path }) => path).sort(), ['README.md', 'cues.vtt', 'index.md']);
+  assert.equal(verifyBundle(out, { requireSuccess: ['index', 'query', 'mcp', 'eval', 'okf'] }).status, 'pass');
 });
 
 test('zero-exit index cannot pass required-success after failed reconciliation', async () => {

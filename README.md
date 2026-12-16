@@ -152,14 +152,28 @@ independent verification. Public CI retains evidence for the bundled sample.
 
 ## Open Knowledge Format (OKF)
 
-Vault Brain currently requires its own Markdown vault manifest. The manifest
-`spec_version: 1` identifies Vault Brain's internal schema. Support for a subset
-of CommonMark inline links landed in [PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2).
+Vault Brain accepts standalone [OKF v0.3](docs/okf-consumer-gate.md) bundles
+in the CLI and read-only stdio MCP. Direct the existing commands at the
+bundle root:
 
-OKF v0.3 consumer conformance is still pending, including source-relative link
-resolution, reserved-file handling and standalone bundle loading. The [OKF consumer acceptance gate](docs/okf-consumer-gate.md)
-pins v0.3 and is expected to fail on the current engine. The earlier findings
-are recorded in the [runtime audit](docs/runtime-audit.md).
+```sh
+npm run index -- examples/tldw-okf/bundle
+npm run query -- examples/tldw-okf/bundle "amber checksum"
+npm run serve -- examples/tldw-okf/bundle
+```
+
+Vaults with `.brain/manifest.yaml` use the existing Vault Brain manifest and
+its configured link rules. In standalone bundles, Markdown links and OKF
+path fields resolve from the containing file or the bundle root. Concept IDs
+use URI-encoded paths without the `.md` suffix. Search sections returns the
+exact ID to pass to `get_note`, including its heading anchor.
+For standalone bundles, `query` searches the current in-memory concept snapshot.
+Use `index` or `eval --db` to build a SQLite index.
+
+The [release gate](docs/okf-consumer-gate.md) checks the installed package
+with a synthetic baseline and the [TL;DW.md fixture](examples/tldw-okf/README.md).
+OKF support covers read-only consumption. Computation and attestation code
+remains source material for retrieval.
 
 ## Developer-alpha gates
 

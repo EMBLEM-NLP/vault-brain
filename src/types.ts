@@ -26,10 +26,12 @@ export interface Note {
   body: string;
   outlinks: string[]; // resolved note paths
   relations: Array<{ kind: string; to: string }>;
+  okf?: { trustTier: 'unverified' | 'machine-confirmed' | 'human-reviewed'; staleAfter?: number | null };
 }
 
 export interface VaultModel {
   root: string;
+  standaloneOkf?: true;
   manifest: Manifest;
   notes: Note[];
   byId: Map<string, Note>;

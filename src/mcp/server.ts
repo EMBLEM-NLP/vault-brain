@@ -6,6 +6,7 @@ import { focusedSnippet, search, searchSectionsInMemory } from '../retrieve.js';
 import { searchFts, searchSections } from '../db.js';
 import { chunkBody } from '../chunk.js';
 import { ancestry, backlinks, neighbours, related, relations } from '../graph.js';
+import { okfMetadata } from '../okf.js';
 
 function text(obj: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(obj, null, 2) }] };
@@ -139,15 +140,15 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
     {
       description:
         'List filterable facet values: note-type counts (always), plus value counts for a given ' +
-        'frontmatter field (e.g. keyword_type, depth, ma2_section). Use to drive the `type` filter.',
+        'frontmatter field (e.g. status or tags). Use to drive the `type` filter.',
       inputSchema: { field: z.string().optional() },
     },
     async ({ field }) => {
-      const typeCounts: Record<string, number> = {};
+      const typeCounts: Record<string, number> = Object.create(null);
       for (const n of model.notes) typeCounts[n.type] = (typeCounts[n.type] ?? 0) + 1;
-      const res: Record<string, unknown> = { type: typeCounts };
-      if (field) {
-        const counts: Record<string, number> = {};
+      const res: Record<string, unknown> = Object.assign(Object.create(null), { type: typeCounts });
+      if (field && field !== 'type') {
+        const counts: Record<string, number> = Object.create(null);
         for (const n of model.notes) {
           const v = n.frontmatter[field];
           for (const item of Array.isArray(v) ? v : [v]) {
@@ -181,13 +182,13 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       if (anchor) {
         const c = chunks.find((x) => x.anchor === anchor);
         return c
-          ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body })
+          ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body, okf: okfMetadata(n) })
           : failure('ANCHOR_NOT_FOUND', 'anchor not found', { id, anchors: chunks.map((x) => x.anchor).filter(Boolean).slice(0, 50) });
       }
       const sections = chunks
         .filter((c) => c.anchor)
         .map((c) => ({ anchor: c.anchor, heading: c.heading, level: c.level }));
-      return text({ ...n, sections });
+      return text({ ...n, okf: okfMetadata(n), sections });
     },
   );
 

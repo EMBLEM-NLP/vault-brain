@@ -1,0 +1,33 @@
+{
+  "fixtureVersion": 1,
+  "synthetic": true,
+  "transcript": "synthetic-transcript.vtt",
+  "reviewStatus": "fixture-approved",
+  "cues": [
+    {
+      "id": "intro",
+      "startMs": 0,
+      "endMs": 4000
+    },
+    {
+      "id": "verify",
+      "startMs": 4000,
+      "endMs": 8000,
+      "frameEvidence": {
+        "timestampMs": 4000,
+        "file": "review-frame.svg",
+        "label": "Amber checksum"
+      }
+    },
+    {
+      "id": "compare",
+      "startMs": 8000,
+      "endMs": 16000,
+      "frameEvidence": {
+        "timestampMs": 12000,
+        "file": "review-frame.svg",
+        "label": "Frame reference"
+      }
+    }
+  ]
+}

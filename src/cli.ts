@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -34,7 +35,8 @@ async function main(): Promise<void> {
     const model = await loadVault(root);
     const dbPath = path.join(root, '.brain', 'vault-brain.sqlite');
     let hits;
-    if (existsSync(dbPath)) {
+    // An old index can describe files that are no longer OKF concepts.
+    if (!model.standaloneOkf && existsSync(dbPath)) {
       const db = openDb(root);
       hits = searchFts(db, q, 10, model.manifest.retrieval?.exclude_types ?? []);
       db.close();
