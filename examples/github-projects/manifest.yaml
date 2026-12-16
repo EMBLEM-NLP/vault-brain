@@ -1,0 +1,34 @@
+{
+  "spec_version": 1,
+  "vault": {
+    "name": "GitHub Projects public references",
+    "source": "https://docs.github.com/"
+  },
+  "links": {
+    "id_field": "slug",
+    "style": "wikilink",
+    "resolution": "path"
+  },
+  "taxonomy": {
+    "folders": {
+      "Pages/": "page"
+    }
+  },
+  "frontmatter": {
+    "all": [
+      "type",
+      "title",
+      "slug"
+    ],
+    "by_type": {
+      "page": [
+        "source_url",
+        "source_version",
+        "source_sha256"
+      ]
+    }
+  },
+  "retrieval": {
+    "chunk": "by-heading"
+  }
+}

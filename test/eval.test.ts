@@ -85,7 +85,6 @@ test('eval: vendor vault meets the retrieval baseline (FTS + in-memory)', { skip
   );
 });
 
-
 test('eval: exact heading and no-answer controls use separate denominators', async () => {
   const model = await loadVault(SAMPLE_VAULT);
   const queries: GoldenQuery[] = JSON.parse(
@@ -102,6 +101,7 @@ test('eval: exact heading and no-answer controls use separate denominators', asy
         [...queries, { query: 'syntax', expected_ids: [], no_answer: true }],
         { sections: true },
       );
+      assert.deepEqual(report.results[0].hit_ids, ['key_keyword_store#syntax']);
       assert.equal(report.results[1].rejected, true);
       assert.equal(report.results[2].rejected, false);
       assert.equal(report.rejection_rate, 0.5);
@@ -113,6 +113,38 @@ test('eval: exact heading and no-answer controls use separate denominators', asy
   }
   assert.throws(() => evalVault(model, undefined, [{ ...queries[0], no_answer: true }]));
   assert.throws(() => evalVault(model, undefined, [{ ...queries[1], k: 0 }]));
+});
+
+test('eval: malformed golden targets and no-answer flags fail validation', async () => {
+  const model = await loadVault(SAMPLE_VAULT);
+  for (const [label, value] of Object.entries({
+    expected_ids: '',
+    expected_section_ids: '',
+    no_answer: 'false',
+  })) {
+    const queries: GoldenQuery[] = JSON.parse(
+      JSON.stringify([{ query: 'xylophonemissing', expected_ids: [], [label]: value }]),
+    );
+    assert.throws(
+      () => evalVault(model, undefined, queries, { sections: true }),
+      new RegExp(`${label} must be`),
+    );
+  }
+});
+
+test('eval: an unavailable section index fails instead of scoring a rejection', async () => {
+  const model = await loadVault(SAMPLE_VAULT);
+  const db = new Database(':memory:');
+  try {
+    assert.throws(
+      () => evalVault(model, db, [{ query: 'xylophonemissing', expected_ids: [], no_answer: true }], {
+        sections: true,
+      }),
+      /no such table: chunks_fts/,
+    );
+  } finally {
+    db.close();
+  }
 });
 
 test('eval: CommonMark duplicate basenames and missing anchors require exact targets', async (t) => {

@@ -14,7 +14,7 @@ export interface GoldenQuery {
   /** Explicit unsupported query. Requires empty target lists. */
   no_answer?: boolean;
   k?: number;
-  /** Optional: the slug of the section the top hit should resolve to via the `parent` edge. */
+  /** The expected outgoing parent note ID for the top hit. */
   expected_parent?: string;
 }
 
@@ -41,6 +41,10 @@ export interface EvalReport {
   rejection_rate?: number;
   /** Fraction of queries with an `expected_parent` whose top hit resolved it (undefined if none). */
   enrichment_rate?: number;
+}
+
+function isTargetList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string');
 }
 
 function recallAtK(ids: string[], expected: string[], k: number): number {
@@ -72,6 +76,15 @@ export function evalVault(
   const exclude = model.manifest.retrieval?.exclude_types ?? [];
   const results: QueryEval[] = queries.map((q) => {
     const k = q.k ?? 10;
+    if (!isTargetList(q.expected_ids)) {
+      throw new Error('expected_ids must be an array of strings');
+    }
+    if (q.expected_section_ids !== undefined && !isTargetList(q.expected_section_ids)) {
+      throw new Error('expected_section_ids must be an array of strings');
+    }
+    if (q.no_answer !== undefined && typeof q.no_answer !== 'boolean') {
+      throw new Error('no_answer must be a boolean');
+    }
     const expected = opts.sections ? (q.expected_section_ids ?? q.expected_ids) : q.expected_ids;
     if (!Number.isSafeInteger(k) || k < 1) throw new Error('k must be a positive integer');
     if (q.no_answer && (q.expected_ids.length || q.expected_section_ids?.length)) {

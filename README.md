@@ -1,6 +1,6 @@
 # Vault Brain
 
-Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. The engine lives here; each vault owns its content and its `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
+Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. An AI assistant can use the returned notes and heading sections as sources for its answers. Each vault supplies its own content and `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
 
 **Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
 
@@ -17,31 +17,61 @@ npm run query -- examples/sample-vault "store a preset"
 npm run eval -- examples/sample-vault examples/golden-queries.json --db
 ```
 
-The sample is included; it needs no credentials and no submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. No index means keyword search; a built index enables SQLite FTS5.
+The bundled sample needs no credentials or submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank. The `--db` flag builds and evaluates the SQLite FTS5 index. Without it, evaluation uses the in-memory keyword retriever.
 
 ### Connect an MCP client
 
-> **Write access:** The server always exposes `write_note` and writes with the
-> permissions of the account running it. It has no built-in read-only mode or
-> per-caller write controls. For this walkthrough, serve the bundled sample or a
-> disposable copy, not your canonical vault.
+> **Read-only MCP:** `serve` loads one vault into memory for search, note lookup,
+> and graph traversal. The server leaves vault files and SQLite indexes untouched.
+> MCP note writes are disabled pending the [write-back expansion gate](docs/writeback-gate.md).
+> The CLI can still build and use a SQLite FTS5 index for `index`, `query`, and `eval --db`.
 
-After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
+### Prepare the local server
+
+Use the bundled sample or a disposable vault copy for the first connection.
+After the Quick Start above, set absolute paths from the repository root so
+startup works from any working directory.
 
 ```sh
-ROOT="$(pwd -P)" # run from the vault-brain checkout
-claude mcp add vault-brain -- node --import "$ROOT/node_modules/tsx/dist/loader.mjs" \
-  "$ROOT/src/cli.ts" serve "$ROOT/examples/sample-vault"
+ROOT="$(pwd -P)"
+NODE="$(command -v node)"
+LOADER="$ROOT/node_modules/tsx/dist/loader.mjs"
+CLI="$ROOT/src/cli.ts"
+VAULT="$ROOT/examples/sample-vault"
 ```
 
-In another MCP client, use `node` as the command and the same arguments. If the client cannot find Node, give it the absolute path to the Node executable. Confirm startup with `list_vaults`, then try `search_with_context` for “store a preset” and open the resulting note with `get_note`.
+For any local **stdio** client, set the command to the absolute Node path in
+`NODE` and pass `--import`, the loader path, the CLI path, `serve`, and the
+vault path as separate arguments. This uses the checkout's installed loader.
+The `--read-only` flag is optional.
+
+### Codex
+
+```sh
+codex mcp add vault-brain -- "$NODE" --import "$LOADER" "$CLI" serve "$VAULT"
+codex mcp get vault-brain
+```
+
+In a local Codex session, use `/mcp` to check discovery. The IDE can use the same
+stdio command and arguments in its MCP settings.
+[Codex MCP setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+### Claude Code
+
+```sh
+claude mcp add vault-brain -- "$NODE" --import "$LOADER" "$CLI" serve "$VAULT"
+claude mcp list
+```
+
+In either client, call `list_vaults` to confirm you opened the sample vault.
+Run `search_with_context` for “store a preset,” then use `get_note` on a
+returned note ID. Use the exact heading check below to verify a citation.
 
 ### Verify a heading citation
 
-Run this from the checkout after the Quick Start (which indexes the bundled
-sample). The checker finds the sample's **Syntax** section through MCP, compares
-it with the source, and checks that a missing anchor and unrelated search return
-no false citation:
+Run this from the checkout after installing dependencies. The checker finds the
+sample's **Syntax** section through MCP and compares it with the source. It also
+checks for an explicit missing-anchor error and an empty unrelated search.
 
 ```sh
 node scripts/check-heading-citation.mjs examples/sample-vault \
@@ -51,6 +81,26 @@ node scripts/check-heading-citation.mjs examples/sample-vault \
 It prints a JSON receipt with `"status":"pass"` and the result rank, without
 printing the source text. See [alpha validation](docs/alpha-validation.md) to
 repeat this with separate disposable vault copies.
+
+For heading-level evaluation, use `--sections` with a vault configured for
+`retrieval.chunk: by-heading`. Label exact headings in `expected_section_ids`
+using the `noteId#anchor` returned by `search_sections`. The evaluator uses
+`expected_ids` for note-level targets and accepts section IDs there in existing
+section-only golden files. In both modes, `expected_parent` checks the outgoing
+parent relation of the top result's note.
+
+Mark unsupported queries with `"no_answer": true` and empty target lists. An
+empty target list for the selected mode is also treated as a no-answer control.
+The report counts controls with zero hits in `rejection_rate` and computes
+recall and mean reciprocal rank over queries with expected hits.
+
+The bundled section fixture covers the **Syntax** heading and an unsupported
+query. Run it with in-memory retrieval and with SQLite FTS5.
+
+```sh
+npm run eval -- examples/sample-vault examples/golden-sections.json --sections
+npm run eval -- examples/sample-vault examples/golden-sections.json --db --sections
+```
 
 ### Use the private grandMA2 vault
 
@@ -66,21 +116,41 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 
 ## What's available
 
-| Area       | Current behavior                                                                                                                                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                                                                                  |
-| Graph      | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter                                                   |
-| Write-back | `write_note` writes into the configured vault. Use a disposable or backed-up vault for this alpha; a repeated title can overwrite the same generated filename. |
-| Runtime    | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process                                                        |
-| Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth                                                            |
+| Area       | Current behavior                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                            |
+| Graph      | `neighbours`, `backlinks`, and `related` for resolved inline links. `relations` exposes typed edges.     |
+| Write-back | MCP note writes are disabled pending the write-back expansion gate.                                      |
+| Runtime    | `index`, `query`, `serve`, `eval`. `list_vaults` identifies the one vault served by the current process. |
+| Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`. Markdown files remain the source of truth.     |
+
+### Graph links
+
+Set `links.style` in the vault manifest to `wikilink` for `[[Keywords/Store]]`
+or `commonmark` for inline links such as `[Store](Keywords/Store.md)`. The graph
+uses one inline link style per vault. With `commonmark`, an optional double-quoted
+link title supplies the relation kind, as in
+`[Store](Keywords/Store.md "cross-ref")`. Both styles also support typed edges
+from manifest-configured frontmatter.
+
+CommonMark support covers a subset of inline links. The resolver checks the
+vault-relative path, then tries case-insensitive path and basename matches.
+Graph links connect whole notes, with any fragment on the target dropped. If a
+note links to the same target more than once, the first resolved link supplies
+any title-based relation.
 
 See the [Vault Brain vault contract](docs/vault-contract.md) for manifest configuration and the [changelog](CHANGELOG.md) for release notes.
 
 ## Open Knowledge Format (OKF)
 
-**Not currently OKF-conformant.** The default branch loads Vault Brain's own manifest-based Markdown format, not a standalone OKF bundle. Its manifest `spec_version: 1` is an internal schema version, not an OKF claim.
+Vault Brain currently requires its own Markdown vault manifest. The manifest
+`spec_version: 1` identifies Vault Brain's internal schema. Support for a subset
+of CommonMark inline links landed in [PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2).
 
-[PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2) experiments with reading a subset of Markdown links from a manifest-configured vault. It is not merged and is not an OKF validator or exporter. Correct relative link handling, reserved files, and explicit versioned conformance tests are still needed. See the [runtime audit](docs/runtime-audit.md) for the earlier findings. The [OKF consumer acceptance gate](docs/okf-consumer-gate.md) pins v0.3. It is expected to fail on the current engine; no OKF support is implied.
+OKF v0.3 consumer conformance is still pending, including source-relative link
+resolution, reserved-file handling and standalone bundle loading. The [OKF consumer acceptance gate](docs/okf-consumer-gate.md)
+pins v0.3 and is expected to fail on the current engine. The earlier findings
+are recorded in the [runtime audit](docs/runtime-audit.md).
 
 ## Developer-alpha gates
 
@@ -89,7 +159,7 @@ Track the gates under [issue #9](https://github.com/EMBLEM-NLP/vault-brain/issue
 [two-vault citations](https://github.com/EMBLEM-NLP/vault-brain/issues/6),
 [OKF interoperability](https://github.com/EMBLEM-NLP/vault-brain/issues/7), and
 [write-back](https://github.com/EMBLEM-NLP/vault-brain/issues/8).
-Keep write-back limited to disposable vaults until the
+Keep MCP note writes disabled until the
 [write-back expansion gate](docs/writeback-gate.md) passes. Hybrid retrieval and
 multi-vault serving are future work.
 
