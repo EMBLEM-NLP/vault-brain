@@ -1,6 +1,6 @@
 # Vault Brain
 
-Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. The engine lives here; each vault owns its content and its `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
+Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. An AI assistant can use the returned notes and heading sections as sources for its answers. Each vault supplies its own content and `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
 
 **Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
 
@@ -17,14 +17,16 @@ npm run query -- examples/sample-vault "store a preset"
 npm run eval -- examples/sample-vault examples/golden-queries.json --db
 ```
 
-The sample is included; it needs no credentials and no submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank; add `--sections` for heading-level retrieval. No index means keyword search; a built index enables SQLite FTS5.
+The bundled sample needs no credentials or submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank. The `--db` flag builds and evaluates the SQLite FTS5 index. Without it, evaluation uses the in-memory keyword retriever.
 
 ### Connect an MCP client
 
 > **Write access:** The server always exposes `write_note` and writes with the
 > permissions of the account running it. It has no built-in read-only mode or
 > per-caller write controls. For this walkthrough, serve the bundled sample or a
-> disposable copy, not your canonical vault.
+> disposable vault copy. Titles that normalize to the same filename can overwrite
+> an existing note. With SQLite enabled, search can see a newly written note
+> while `get_note` and graph tools still use the startup snapshot.
 
 After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
 
@@ -52,6 +54,20 @@ It prints a JSON receipt with `"status":"pass"` and the result rank, without
 printing the source text. See [alpha validation](docs/alpha-validation.md) to
 repeat this with separate disposable vault copies.
 
+For heading-level evaluation, use `--sections` with a vault configured for
+`retrieval.chunk: by-heading`. The evaluator compares IDs exactly. Use the
+`noteId#anchor` returned by `search_sections` to label a specific heading, and
+reserve `expected_parent` for note-level evaluation. The bundled golden queries
+label whole notes. To score the **Syntax** heading, save this as `sections.json`.
+
+```json
+[{ "query": "store syntax", "expected_ids": ["key_keyword_store#syntax"], "k": 5 }]
+```
+
+```sh
+npm run eval -- examples/sample-vault sections.json --db --sections
+```
+
 ### Use the private grandMA2 vault
 
 The sample and the private manual are separate. Only if your GitHub account already has access, initialize the pinned manual submodule and index it:
@@ -66,21 +82,41 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 
 ## What's available
 
-| Area       | Current behavior                                                                                                                                               |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                                                                                  |
-| Graph      | `neighbours`, `backlinks`, and `related` for wikilinks; `relations` for typed edges derived from frontmatter                                                   |
-| Write-back | `write_note` writes into the configured vault. Use a disposable or backed-up vault for this alpha; a repeated title can overwrite the same generated filename. |
-| Runtime    | `index`, `query`, `serve`, `eval`; `list_vaults` identifies the one vault served by the current process                                                        |
-| Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`; Markdown files remain the source of truth                                                            |
+| Area       | Current behavior                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                            |
+| Graph      | `neighbours`, `backlinks`, and `related` for resolved inline links. `relations` exposes typed edges.     |
+| Write-back | `write_note` writes into the configured vault. See the write access warning above.                       |
+| Runtime    | `index`, `query`, `serve`, `eval`. `list_vaults` identifies the one vault served by the current process. |
+| Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`. Markdown files remain the source of truth.     |
+
+### Graph links
+
+Set `links.style` in the vault manifest to `wikilink` for `[[Keywords/Store]]`
+or `commonmark` for inline links such as `[Store](Keywords/Store.md)`. The graph
+uses one inline link style per vault. With `commonmark`, an optional double-quoted
+link title supplies the relation kind, as in
+`[Store](Keywords/Store.md "cross-ref")`. Both styles also support typed edges
+from manifest-configured frontmatter.
+
+CommonMark support covers a subset of inline links. The resolver checks the
+vault-relative path, then tries case-insensitive path and basename matches.
+Graph links connect whole notes, with any fragment on the target dropped. If a
+note links to the same target more than once, the first resolved link supplies
+any title-based relation.
 
 See the [Vault Brain vault contract](docs/vault-contract.md) for manifest configuration and the [changelog](CHANGELOG.md) for release notes.
 
 ## Open Knowledge Format (OKF)
 
-**Not currently OKF-conformant.** The default branch loads Vault Brain's own manifest-based Markdown format, not a standalone OKF bundle. Its manifest `spec_version: 1` is an internal schema version, not an OKF claim.
+Vault Brain currently requires its own Markdown vault manifest. The manifest
+`spec_version: 1` identifies Vault Brain's internal schema. Support for a subset
+of CommonMark inline links landed in [PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2).
 
-[PR #2](https://github.com/EMBLEM-NLP/vault-brain/pull/2) experiments with reading a subset of Markdown links from a manifest-configured vault. It is not merged and is not an OKF validator or exporter. Correct relative link handling, reserved files, and explicit versioned conformance tests are still needed. See the [runtime audit](docs/runtime-audit.md) for the earlier findings. The [OKF consumer acceptance gate](docs/okf-consumer-gate.md) pins v0.3. It is expected to fail on the current engine; no OKF support is implied.
+OKF v0.3 consumer conformance is still pending, including source-relative link
+resolution, reserved-file handling and standalone bundle loading. The [OKF consumer acceptance gate](docs/okf-consumer-gate.md)
+pins v0.3 and is expected to fail on the current engine. The earlier findings
+are recorded in the [runtime audit](docs/runtime-audit.md).
 
 ## Developer-alpha gates
 
