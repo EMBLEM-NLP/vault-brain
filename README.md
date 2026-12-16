@@ -28,15 +28,45 @@ The bundled sample needs no credentials or submodules. Public CI verifies this p
 > an existing note. With SQLite enabled, search can see a newly written note
 > while `get_note` and graph tools still use the startup snapshot.
 
-After installing dependencies, register a **stdio** server. Use absolute paths for the checkout and vault so the client's working directory does not affect startup. This Claude Code example uses the installed local loader instead of asking `npx` to resolve or download it:
+### Prepare the local server
+
+Use the bundled sample or a disposable vault copy for the first connection.
+After the Quick Start above, set absolute paths from the repository root so
+startup works from any working directory.
 
 ```sh
-ROOT="$(pwd -P)" # run from the vault-brain checkout
-claude mcp add vault-brain -- node --import "$ROOT/node_modules/tsx/dist/loader.mjs" \
-  "$ROOT/src/cli.ts" serve "$ROOT/examples/sample-vault"
+ROOT="$(pwd -P)"
+NODE="$(command -v node)"
+LOADER="$ROOT/node_modules/tsx/dist/loader.mjs"
+CLI="$ROOT/src/cli.ts"
+VAULT="$ROOT/examples/sample-vault"
 ```
 
-In another MCP client, use `node` as the command and the same arguments. If the client cannot find Node, give it the absolute path to the Node executable. Confirm startup with `list_vaults`, then try `search_with_context` for “store a preset” and open the resulting note with `get_note`.
+For any local **stdio** client, set the command to the absolute Node path in
+`NODE` and pass `--import`, the loader path, the CLI path, `serve`, and the
+vault path as separate arguments. This uses the checkout's installed loader.
+
+### Codex
+
+```sh
+codex mcp add vault-brain -- "$NODE" --import "$LOADER" "$CLI" serve "$VAULT"
+codex mcp get vault-brain
+```
+
+In a local Codex session, use `/mcp` to check discovery. The IDE can use the same
+stdio command and arguments in its MCP settings.
+[Codex MCP setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+### Claude Code
+
+```sh
+claude mcp add vault-brain -- "$NODE" --import "$LOADER" "$CLI" serve "$VAULT"
+claude mcp list
+```
+
+In either client, call `list_vaults` to confirm you opened the sample vault.
+Run `search_with_context` for “store a preset,” then use `get_note` on a
+returned note ID. Use the exact heading check below to verify a citation.
 
 ### Verify a heading citation
 
