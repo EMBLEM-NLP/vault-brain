@@ -14,6 +14,8 @@ jobs:
       - run: npm run lint
       - run: shellcheck scripts/*.sh scripts/lib/*.sh .husky/prepare-commit-msg .husky/pre-commit
       - run: npm test
+      - name: Verify local HTML snapshot importer
+        run: python3 scripts/test-import-html.py
       - name: Smoke-test the bundled vault
         run: |
           npm run index -- examples/sample-vault
