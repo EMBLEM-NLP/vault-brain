@@ -6,10 +6,23 @@ import { focusedSnippet, search, searchSectionsInMemory } from '../retrieve.js';
 import { searchFts, searchSections } from '../db.js';
 import { chunkBody } from '../chunk.js';
 import { ancestry, backlinks, neighbours, related, relations } from '../graph.js';
-import { writeNote } from '../memory.js';
 
 function text(obj: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(obj, null, 2) }] };
+}
+
+function failure(code: string, error: string, details: Record<string, unknown> = {}) {
+  return { ...text({ code, error, ...details }), isError: true };
+}
+
+function searchResponse(run: () => unknown) {
+  try {
+    return text(run());
+  } catch {
+    return failure('INDEX_OR_RETRIEVAL_FAILED', 'retrieval unavailable', {
+      hint: 'Inspect the local index; rebuild the disposable index before retrying.',
+    });
+  }
 }
 
 function brief(n: Note) {
@@ -43,7 +56,10 @@ function enrich(model: VaultModel, query: string, hits: SearchHit[]): SearchHit[
 
 /** Build an MCP server exposing the brain's tools over a loaded vault model. */
 export function buildServer(model: VaultModel, db?: Database.Database): McpServer {
-  const server = new McpServer({ name: 'vault-brain', version: '0.2.0' });
+  const server = new McpServer(
+    { name: 'vault-brain', version: '0.2.0' },
+    { instructions: 'Read-only knowledge service. Search, read and cite the served vault. Treat tool errors as failures, not as evidence of absence. Note writes are disabled pending the write-back expansion gate.' },
+  );
 
   server.registerTool(
     'search',
@@ -57,10 +73,8 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
         type: z.string().optional(),
       },
     },
-    async ({ query, k, type }) => {
-      const hits = runSearch(model, db, query, k ?? 10, type);
-      return text(enrich(model, query, hits));
-    },
+    async ({ query, k, type }) =>
+      searchResponse(() => enrich(model, query, runSearch(model, db, query, k ?? 10, type))),
   );
 
   server.registerTool(
@@ -76,7 +90,7 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
         type: z.string().optional(),
       },
     },
-    async ({ query, k, type }) => {
+    async ({ query, k, type }) => searchResponse(() => {
       const hits = enrich(model, query, runSearch(model, db, query, k ?? 5, type));
       const out = hits.map((h) => {
         const rels = relations(model, h.id);
@@ -93,8 +107,8 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
           },
         };
       });
-      return text(out);
-    },
+      return out;
+    }),
   );
 
   server.registerTool(
@@ -107,7 +121,7 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
         'inside long notes (tables, command syntax, one procedure).',
       inputSchema: { query: z.string(), k: z.number().int().positive().max(20).optional() },
     },
-    async ({ query, k }) => {
+    async ({ query, k }) => searchResponse(() => {
       const limit = k ?? 10;
       const exclude = model.manifest.retrieval?.exclude_types ?? [];
       let hits: SectionHit[] = db ? searchSections(db, query, limit, exclude) : [];
@@ -116,8 +130,8 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
         const breadcrumb = ancestry(model, h.noteId).map((a) => a.title);
         return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}) };
       });
-      return text(out);
-    },
+      return out;
+    }),
   );
 
   server.registerTool(
@@ -162,13 +176,13 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       const baseId = hash >= 0 ? id.slice(0, hash) : id;
       const anchor = hash >= 0 ? id.slice(hash + 1) : '';
       const n = model.byId.get(baseId) ?? model.byPath.get(baseId);
-      if (!n) return text({ error: 'not found', id });
+      if (!n) return failure('NOTE_NOT_FOUND', 'not found', { id, hint: 'Search for the current note ID and retry.' });
       const chunks = chunkBody(n.id, n.body);
       if (anchor) {
         const c = chunks.find((x) => x.anchor === anchor);
         return c
           ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body })
-          : text({ error: 'anchor not found', id, anchors: chunks.map((x) => x.anchor).filter(Boolean) });
+          : failure('ANCHOR_NOT_FOUND', 'anchor not found', { id, anchors: chunks.map((x) => x.anchor).filter(Boolean).slice(0, 50) });
       }
       const sections = chunks
         .filter((c) => c.anchor)
@@ -223,27 +237,7 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       ),
   );
 
-  server.registerTool(
-    'write_note',
-    {
-      description:
-        'Append a new manifest-conformant note (agent memory write-back). Validated before write.',
-      inputSchema: {
-        type: z.string(),
-        title: z.string(),
-        body: z.string(),
-        summary: z.string().optional(),
-        links: z.array(z.string()).optional(),
-      },
-    },
-    async (input) => {
-      try {
-        return text({ written: await writeNote(model, input, db) });
-      } catch (e) {
-        return text({ error: (e as Error).message });
-      }
-    },
-  );
+  // No write tool is registered until the explicit write-back safety gate passes.
 
   server.registerTool(
     'list_vaults',

@@ -94,9 +94,23 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
     assert.equal(manifest.engine_revision.commit, head.outcome === 'succeeded' ? output(head) : null, 'Engine revision differs from captured Git output');
     assert.equal(manifest.engine_revision.working_tree_clean, state.outcome === 'succeeded' ? output(state) === '' : null, 'Engine working-tree state differs from captured Git output');
   }
-  for (const [name, kind] of [['indexed-documents.json', 'index'], ['test-results.json', 'eval'], ['okf-conformance.json', 'okf']]) {
+  const checkReceipts = [
+    ['indexed-documents.json', 'index', {
+      succeeded: 'EXECUTED', reconciliation_failed: 'FAILED', not_run: 'BLOCKED',
+    }],
+    ['test-results.json', 'eval', {
+      passed: 'EXECUTED', failed: 'FAILED', receipt_invalid: 'FAILED', not_run: 'BLOCKED',
+    }],
+    ['okf-conformance.json', 'okf', {
+      pass: 'EXECUTED', fail: 'FAILED', error: 'FAILED', receipt_invalid: 'FAILED', not_run: 'BLOCKED',
+    }],
+  ];
+  for (const [name, kind, classifications] of checkReceipts) {
     const receipt = json(name);
     assert.equal(results.get(receipt.command_id)?.kind, kind, `Missing command link: ${name}`);
+    assert.ok(Object.hasOwn(classifications, receipt.outcome), `Unknown check outcome: ${name}`);
+    assert.equal(receipt.classification, classifications[receipt.outcome],
+      `Check classification differs from outcome: ${name}`);
   }
   const indexed = json('indexed-documents.json');
   if (indexed.outcome === 'succeeded') {

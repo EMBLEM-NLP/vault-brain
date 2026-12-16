@@ -38,7 +38,8 @@ with the input inventory. Input-file counts alone are never called indexed count
 | 2 | The audit harness could not complete. A bundle is retained when initialization was possible. |
 
 The separate verifier returns zero only when required files, hashes, command
-streams and request/result links are consistent. Its JSON result explicitly says
+streams and request/result links are consistent. It checks each index, evaluation
+and OKF classification against its recorded outcome. Its JSON result explicitly says
 `results_independently_verified: false` and reports the captured execution's own
 classification. A valid bundle can document a failed audit.
 `--require-success index,query,mcp` additionally requires successful executions

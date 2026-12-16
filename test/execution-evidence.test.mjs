@@ -107,15 +107,16 @@ async function completeFixture({ mcp = false, receipts = false, goldenPass = fal
   } else bundle.blocked('mcp', node(''), root, 'Synthetic verifier fixture does not start an MCP server');
   bundle.json('environment.json', { fixture: true });
   const input = { path: 'Example.md', bytes: 12, sha256: 'a'.repeat(64) };
-  bundle.json('indexed-documents.json', { command_id: index.id, outcome: 'succeeded',
+  bundle.json('indexed-documents.json', { command_id: index.id, classification: 'EXECUTED', outcome: 'succeeded',
     documents: [{ id: 'example', path: 'Example', file: input.path, bytes: input.bytes, sha256: input.sha256 }],
     document_count: 1, links: [{ source_id: 'example', target_id: 'Example' }], link_count: 1, input_files: [input] });
   bundle.json('test-results.json', receipts
-    ? { command_id: evaluation.id, outcome: goldenPass ? 'passed' : 'failed', report }
-    : { command_id: evaluation.id, outcome: 'fixture_only' });
+    ? { command_id: evaluation.id, classification: goldenPass ? 'EXECUTED' : 'FAILED',
+      outcome: goldenPass ? 'passed' : 'failed', report }
+    : { command_id: evaluation.id, classification: 'FAILED', outcome: 'receipt_invalid' });
   bundle.json('okf-conformance.json', receipts
-    ? { command_id: okf.id, outcome: 'fail', exit_code: 1, receipt: okfReceipt }
-    : { command_id: okf.id, outcome: 'fixture_only' });
+    ? { command_id: okf.id, classification: 'FAILED', outcome: 'fail', exit_code: 1, receipt: okfReceipt }
+    : { command_id: okf.id, classification: 'FAILED', outcome: 'receipt_invalid' });
   bundle.event('retrieval-queries.jsonl', { id: 'q1', query: 'fixture', expected_ids: ['example'] });
   bundle.event('retrieval-results.jsonl', { query_id: 'q1', channel: 'cli', command_id: query.id,
     classification: query.classification, outcome: query.outcome, stdout: query.stdout, stderr: query.stderr });
@@ -213,9 +214,9 @@ test('resealed inconsistent indexed inventories are rejected', async () => {
 });
 
 test('captured MCP ranking is separate from the CLI golden evaluation', async () => {
-  const { bundle } = await completeFixture({ mcp: true });
+  const { bundle } = await completeFixture({ mcp: true, receipts: true });
   const result = verifyBundle(bundle.dir, { requireSuccess: ['index', 'query', 'mcp'] });
-  assert.equal(result.cli_golden_outcome, 'fixture_only');
+  assert.equal(result.cli_golden_outcome, 'failed');
   assert.equal(result.mcp_golden.complete, true);
   assert.equal(result.mcp_golden.mean_recall_at_k, 1);
   assert.equal(result.mcp_golden.mean_mrr, 1);
@@ -263,11 +264,12 @@ test('zero-exit evaluation cannot pass by changing only the resealed report or o
   assert.equal(verifyBundle(bundle.dir).cli_golden_outcome, 'failed');
   const file = path.join(bundle.dir, 'test-results.json');
   const original = JSON.parse(readFileSync(file, 'utf8'));
-  bundle.json('test-results.json', { ...original, outcome: 'passed' }); bundle.seal(manifest);
+  bundle.json('test-results.json', { ...original, classification: 'EXECUTED', outcome: 'passed' }); bundle.seal(manifest);
   assert.throws(() => verifyBundle(bundle.dir, { requireSuccess: ['eval'] }), /Golden outcome differs/);
-  bundle.json('test-results.json', { ...original, report: { ...original.report, mean_recall: 1 }, outcome: 'passed' });
+  bundle.json('test-results.json', { ...original, classification: 'EXECUTED',
+    report: { ...original.report, mean_recall: 1 }, outcome: 'passed' });
   bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /Evaluation report differs from captured stdout/);
-  bundle.json('test-results.json', { command_id: original.command_id, outcome: 'passed' });
+  bundle.json('test-results.json', { command_id: original.command_id, classification: 'EXECUTED', outcome: 'passed' });
   bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /Golden pass missing captured report/);
 });
 
@@ -285,8 +287,24 @@ test('resealed OKF wrapper cannot replace captured checks or outcome', async () 
   bundle.json('okf-conformance.json', { ...original, receipt: { ...original.receipt,
     checks: [{ ...original.receipt.checks[0], status: 'pass' }] } });
   bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /OKF receipt differs from captured stdout/);
-  bundle.json('okf-conformance.json', { ...original, outcome: 'pass' });
+  bundle.json('okf-conformance.json', { ...original, classification: 'EXECUTED', outcome: 'pass' });
   bundle.seal(manifest); assert.throws(() => verifyBundle(bundle.dir), /OKF wrapper outcome differs/);
+});
+
+test('check classifications agree with the recorded outcomes', async () => {
+  const { bundle, manifest } = await completeFixture({ receipts: true });
+  for (const [name, contradictoryClassification] of [
+    ['indexed-documents.json', 'FAILED'],
+    ['test-results.json', 'EXECUTED'],
+    ['okf-conformance.json', 'EXECUTED'],
+  ]) {
+    const receipt = JSON.parse(readFileSync(path.join(bundle.dir, name), 'utf8'));
+    bundle.json(name, { ...receipt, classification: contradictoryClassification });
+    bundle.seal(manifest);
+    assert.throws(() => verifyBundle(bundle.dir), /Check classification differs from outcome/);
+    bundle.json(name, receipt);
+    bundle.seal(manifest);
+  }
 });
 
 test('resealed inventory digest and absent input stability fail the index gate', async () => {
