@@ -201,13 +201,13 @@ test('runner inventories hidden Markdown notes and ordinary vault directories', 
   const run = spawnSync(process.execPath, [entry, '--vault', vault, '--out', out, '--queries', queries], {
     encoding: 'utf8', timeout: 30_000,
   });
-  assert.equal(run.status, 1, run.stderr);
+  assert.equal(run.status, 0, run.stderr);
   const index = JSON.parse(readFileSync(path.join(out, 'indexed-documents.json'), 'utf8'));
   assert.equal(index.outcome, 'succeeded');
   assert.deepEqual(index.documents.map(({ file }) => file), ['.reference.md', 'dist/Reference.md']);
-  const result = verifyBundle(out, { requireSuccess: ['index', 'query', 'mcp', 'eval'] });
+  const result = verifyBundle(out, { requireSuccess: ['index', 'query', 'mcp', 'eval', 'okf'] });
   assert.equal(result.cli_golden_outcome, 'passed');
-  assert.equal(result.execution_classification, 'FAILED');
+  assert.equal(result.execution_classification, 'EXECUTED');
 });
 
 test('zero-exit index cannot pass required-success after failed reconciliation', async () => {

@@ -25,8 +25,6 @@ jobs:
       - name: Capture execution evidence for the public sample
         id: evidence
         if: ${{ always() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
-        # The existing OKF baseline is expected to fail. Preserve its actual exit.
-        continue-on-error: true
         run: >-
           node scripts/execution-audit.mjs
           --vault examples/sample-vault
@@ -37,7 +35,7 @@ jobs:
         run: >-
           node scripts/verify-execution-audit.mjs
           "${RUNNER_TEMP}/vault-brain-execution-evidence"
-          --require-success index,query,mcp,eval
+          --require-success index,query,mcp,eval,okf
       - name: Upload public sample evidence, including failures
         if: ${{ always() && steps.evidence.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4

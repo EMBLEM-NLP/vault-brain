@@ -318,7 +318,7 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
     const checkIds = new Set();
     for (const check of okf.receipt.checks) {
       assert.ok(typeof check.id === 'string' && check.id && !checkIds.has(check.id) &&
-        ['required', 'control', 'diagnostic'].includes(check.stage) && ['pass', 'fail'].includes(check.status), 'Invalid or duplicate OKF check');
+        ['required', 'control', 'diagnostic', 'producer'].includes(check.stage) && ['pass', 'fail'].includes(check.status), 'Invalid or duplicate OKF check');
       checkIds.add(check.id);
     }
     if (status === 'pass') {
@@ -326,6 +326,12 @@ export function verifyBundle(directory, { requireSuccess = [] } = {}) {
         assert.ok(okf.receipt.checks.some((check) => check.id === id && check.stage === 'required' && check.status === 'pass'), 'Required OKF check missing or failed');
       }
       assert.ok(okf.receipt.checks.filter((check) => check.stage === 'required').every((check) => check.status === 'pass'), 'Required OKF check failed');
+      if (okf.receipt.profile === 'okf-consumer-release-gate') {
+        for (const [id, stage] of [['tldw-fixture-producer', 'producer'], ['tldw-fixture-consumer', 'required']]) {
+          assert.ok(okf.receipt.checks.some((check) => check.id === id && check.stage === stage && check.status === 'pass'),
+            'Required TL;DW fixture check missing or failed');
+        }
+      }
     }
   } else assert.notEqual(okf.outcome, 'pass', 'OKF pass missing captured receipt');
   if (manifest.classification === 'EXECUTED') {

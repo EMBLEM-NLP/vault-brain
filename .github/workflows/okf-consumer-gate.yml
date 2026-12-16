@@ -2,16 +2,36 @@ name: OKF consumer acceptance
 on:
   workflow_dispatch:
   pull_request:
-    types: [opened, reopened, synchronize, labeled]
+    types: [opened, reopened, synchronize, ready_for_review]
 permissions:
   contents: read
 jobs:
   consumer:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'okf-consumer')
     runs-on: ubuntu-latest
+    env:
+      HUSKY: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm run check:okf
+      - name: Validate the fixture and install the packed candidate
+        run: |
+          receipts="$RUNNER_TEMP/vault-brain-receipts"
+          mkdir -p "$receipts"
+          npm run --silent check:tldw-fixture > "$receipts/fixture.json"
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+          tarball="$(find "$RUNNER_TEMP" -maxdepth 1 -name 'vault-brain-*.tgz' -type f)"
+          test -f "$tarball"
+          (cd "$(dirname "$tarball")" && sha256sum "$(basename "$tarball")") > "$receipts/tarball.sha256"
+          npm install --prefix "$RUNNER_TEMP/vault-brain-install" --omit=dev --no-audit --no-fund "$tarball"
+      - name: Run the installed OKF consumer gate
+        run: |
+          npm run --silent check:okf -- --cli "$RUNNER_TEMP/vault-brain-install/node_modules/vault-brain/dist/src/cli.js" \
+            > "$RUNNER_TEMP/vault-brain-receipts/consumer.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: okf-release-evidence
+          path: ${{ runner.temp }}/vault-brain-receipts/

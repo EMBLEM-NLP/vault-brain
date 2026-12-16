@@ -1,0 +1,13 @@
+WEBVTT
+
+intro
+00:00:00.000 --> 00:00:04.000
+This walkthrough reviews a synthetic transcript export.
+
+verify
+00:00:04.000 --> 00:00:08.000
+Compare the amber checksum with the handoff and confirm the cue list matches.
+
+compare
+00:00:08.000 --> 00:00:16.000
+Check the caption cue order, then confirm at 00:12 that the frame reference opens.

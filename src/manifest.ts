@@ -3,18 +3,22 @@ import path from 'node:path';
 import YAML from 'yaml';
 import type { Manifest } from './types.js';
 
-/** Load and validate a vault's .brain/manifest.yaml. */
-export async function loadManifest(vaultRoot: string): Promise<Manifest> {
-  const p = path.join(vaultRoot, '.brain', 'manifest.yaml');
-  let raw: string;
+/** A missing manifest selects standalone OKF. An invalid manifest remains an error. */
+export async function loadManifest(vaultRoot: string): Promise<Manifest | undefined> {
+  const dir = path.join(vaultRoot, '.brain');
+  const p = path.join(dir, 'manifest.yaml');
   try {
-    raw = await fs.readFile(p, 'utf8');
-  } catch {
-    throw new Error(`No .brain/manifest.yaml found in ${vaultRoot}`);
+    if (!(await fs.lstat(dir)).isDirectory()) return;
+    if (!(await fs.lstat(p)).isFile()) {
+      throw new Error('Vault manifest must be a regular file inside a .brain directory');
+    }
+    const m = YAML.parse(await fs.readFile(p, 'utf8')) as Manifest;
+    validateManifest(m);
+    return m;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
   }
-  const m = YAML.parse(raw) as Manifest;
-  validateManifest(m);
-  return m;
 }
 
 /** The manifest schema version this engine understands. */
