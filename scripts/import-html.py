@@ -15,11 +15,19 @@ import os
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
-from urllib.parse import quote, urldefrag, urljoin, urlsplit
+from urllib.parse import quote, quote_from_bytes, unquote_to_bytes, urldefrag, urljoin, urlsplit, urlunsplit
 
 
 def slug(url):
     return 'page_' + hashlib.sha256(url.encode()).hexdigest()[:24]
+
+
+def canonical_url(url):
+    """Normalize path escapes without turning an encoded slash into a separator."""
+    parts = urlsplit(url)
+    path = '/'.join(quote_from_bytes(unquote_to_bytes(segment), safe='')
+                    for segment in parts.path.split('/'))
+    return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
 
 
 class Page(HTMLParser):
@@ -47,7 +55,12 @@ class Page(HTMLParser):
             elif tag == 'a':
                 href = dict(attrs).get('href')
                 if href:
-                    target, anchor = urldefrag(urljoin(self.url, href))
+                    try:
+                        target, anchor = urldefrag(urljoin(self.url, href))
+                        target = canonical_url(target)
+                    except ValueError:
+                        # Malformed source links are retained as text, never followed.
+                        return
                     if target in self.urls:
                         fragment = '#' + quote(anchor, safe='%-') if anchor else ''
                         self.parts.append(f'[[Pages/{slug(target)}{fragment}|')
@@ -92,7 +105,7 @@ def build(source, dest, base, version):
         for name in files:
             path = Path(folder) / name
             if path.suffix.lower() in ('.htm', '.html') and not path.is_symlink():
-                pages[urljoin(base, quote(path.relative_to(source).as_posix()))] = path
+                pages[canonical_url(urljoin(base, quote(path.relative_to(source).as_posix())))] = path
     if not pages:
         raise ValueError('No HTML pages found')
     manifest = {
