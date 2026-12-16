@@ -7,6 +7,7 @@ export interface Manifest {
   relations?: Record<string, { from: string; to: string; kind: string }>;
   retrieval?: {
     chunk?: string;
+    section_profile?: 'powershell-reference';
     summary_field?: string;
     embed_text?: string[];
     exclude_types?: string[];

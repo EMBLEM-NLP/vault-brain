@@ -1,3 +1,5 @@
+import { findPowerShellPair } from '../powershell-reference.js';
+import { rankPowerShellLanguage } from '../powershell-language.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -125,8 +127,18 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
     async ({ query, k }) => searchResponse(() => {
       const limit = k ?? 10;
       const exclude = model.manifest.retrieval?.exclude_types ?? [];
-      let hits: SectionHit[] = db ? searchSections(db, query, limit, exclude) : [];
-      if (!hits.length) hits = searchSectionsInMemory(model, query, limit);
+      const scoped = model.manifest.retrieval?.section_profile === 'powershell-reference'
+        ? findPowerShellPair(model, query)
+        : { kind: 'not-a-pair' as const };
+      let hits: SectionHit[];
+      if (scoped.kind === 'not-a-pair' && model.manifest.retrieval?.section_profile === 'powershell-reference') {
+        hits = rankPowerShellLanguage(model, query, limit);
+      } else if (scoped.kind === 'not-a-pair') {
+        hits = db ? searchSections(db, query, limit, exclude) : [];
+        if (!hits.length) hits = searchSectionsInMemory(model, query, limit);
+      } else {
+        hits = scoped.kind === 'match' ? [scoped.hit] : [];
+      }
       const out = hits.map((h) => {
         const breadcrumb = ancestry(model, h.noteId).map((a) => a.title);
         return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}) };
