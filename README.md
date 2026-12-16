@@ -56,6 +56,8 @@ In a local Codex session, use `/mcp` to check discovery. The IDE can use the sam
 stdio command and arguments in its MCP settings.
 [Codex MCP setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 
+For an existing release tarball, see [Packaged installation](docs/okf-consumer-gate.md#packaged-installation).
+
 ### Claude Code
 
 ```sh
