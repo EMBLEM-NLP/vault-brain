@@ -21,12 +21,10 @@ The bundled sample needs no credentials or submodules. Public CI verifies this p
 
 ### Connect an MCP client
 
-> **Write access:** The server always exposes `write_note` and writes with the
-> permissions of the account running it. It has no built-in read-only mode or
-> per-caller write controls. For this walkthrough, serve the bundled sample or a
-> disposable vault copy. Titles that normalize to the same filename can overwrite
-> an existing note. With SQLite enabled, search can see a newly written note
-> while `get_note` and graph tools still use the startup snapshot.
+> **Read-only MCP:** `serve` loads one vault into memory for search, note lookup,
+> and graph traversal. The server leaves vault files and SQLite indexes untouched.
+> MCP note writes are disabled pending the [write-back expansion gate](docs/writeback-gate.md).
+> The CLI can still build and use a SQLite FTS5 index for `index`, `query`, and `eval --db`.
 
 ### Prepare the local server
 
@@ -45,6 +43,7 @@ VAULT="$ROOT/examples/sample-vault"
 For any local **stdio** client, set the command to the absolute Node path in
 `NODE` and pass `--import`, the loader path, the CLI path, `serve`, and the
 vault path as separate arguments. This uses the checkout's installed loader.
+The `--read-only` flag is optional.
 
 ### Codex
 
@@ -70,10 +69,9 @@ returned note ID. Use the exact heading check below to verify a citation.
 
 ### Verify a heading citation
 
-Run this from the checkout after the Quick Start (which indexes the bundled
-sample). The checker finds the sample's **Syntax** section through MCP, compares
-it with the source, and checks that a missing anchor and unrelated search return
-no false citation:
+Run this from the checkout after installing dependencies. The checker finds the
+sample's **Syntax** section through MCP and compares it with the source. It also
+checks for an explicit missing-anchor error and an empty unrelated search.
 
 ```sh
 node scripts/check-heading-citation.mjs examples/sample-vault \
@@ -116,7 +114,7 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 | ---------- | -------------------------------------------------------------------------------------------------------- |
 | Retrieval  | `search`, `search_with_context`, `search_sections`, `get_note`, `list_facets`                            |
 | Graph      | `neighbours`, `backlinks`, and `related` for resolved inline links. `relations` exposes typed edges.     |
-| Write-back | `write_note` writes into the configured vault. See the write access warning above.                       |
+| Write-back | MCP note writes are disabled pending the write-back expansion gate.                                      |
 | Runtime    | `index`, `query`, `serve`, `eval`. `list_vaults` identifies the one vault served by the current process. |
 | Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`. Markdown files remain the source of truth.     |
 
@@ -155,7 +153,7 @@ Track the gates under [issue #9](https://github.com/EMBLEM-NLP/vault-brain/issue
 [two-vault citations](https://github.com/EMBLEM-NLP/vault-brain/issues/6),
 [OKF interoperability](https://github.com/EMBLEM-NLP/vault-brain/issues/7), and
 [write-back](https://github.com/EMBLEM-NLP/vault-brain/issues/8).
-Keep write-back limited to disposable vaults until the
+Keep MCP note writes disabled until the
 [write-back expansion gate](docs/writeback-gate.md) passes. Hybrid retrieval and
 multi-vault serving are future work.
 

@@ -25,8 +25,9 @@ fresh directory, writes the [manifest](manifest.yaml) and notes, indexes them
 with the compiled CLI, launches the compiled MCP server on stdio and executes
 nine search requests. A missing expected top-three hit fails the process.
 The [sample receipt](receipt.json) records input hashes and ordered result IDs.
-Live sources can change. Compare hashes before comparing rankings. Generated
-notes and raw snapshots stay outside Git.
+It was captured with SQLite-backed MCP search. The read-only MCP server now
+searches in memory. Compare source hashes and retrieval backends before comparing
+rankings. Generated notes and raw snapshots stay outside Git.
 
 The importer extracts the CLI manual's main section, removes SVG decoration,
 neutralizes literal double brackets and adds deduplicated wiki edges for recognized
