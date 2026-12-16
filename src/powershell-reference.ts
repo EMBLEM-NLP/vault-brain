@@ -21,7 +21,8 @@ export function findPowerShellPair(model: VaultModel, query: string): PowerShell
   const words = query.match(/\b[a-z][a-z0-9]*-[a-z][a-z0-9]*\b/gi) ?? [];
   const switches = [...query.matchAll(/(?:^|[\s`])(-[a-z][a-z0-9]*)(?=$|[\s`?,.!;])/gi)].map(match => match[1]);
   const named = [...new Set(words.map(word => word.toLowerCase()))]
-    .filter(word => model.notes.some(note => note.title.toLowerCase() === word));
+    .filter(word => model.notes.some(note => note.title.toLowerCase() === word) ||
+      /^(?:get|set|new|remove|select|copy|move|rename|test|add|clear|format|find|read|write|import|export|where)-[a-z][a-z0-9]*$/.test(word));
   if (!pair && (named.length !== 1 || switches.length !== 1)) return { kind: 'not-a-pair' };
   const [command, parameter] = pair ? pair.slice(1) : [named[0], switches[0]];
   const omit = new Set(model.manifest.retrieval?.exclude_types ?? []);

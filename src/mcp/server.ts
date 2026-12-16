@@ -1,5 +1,4 @@
-import { findPowerShellPair } from '../powershell-reference.js';
-import { rankPowerShellLanguage } from '../powershell-language.js';
+import { resolvePowerShellSection } from '../powershell-intent.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -121,29 +120,26 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
         'Section-level full-text search over heading chunks (`chunk: by-heading`). Returns the ' +
         'most relevant section of a note with its heading, breadcrumb, and a focused snippet; ' +
         'use the returned id with get_note for the full section. Prefer this for precise lookups ' +
-        'inside long notes (tables, command syntax, one procedure).',
-      inputSchema: { query: z.string(), k: z.number().int().positive().max(20).optional() },
+        'inside long notes (tables, command syntax, one procedure). Set include_status for an object with hits and a retrieval status.',
+      inputSchema: { query: z.string(), k: z.number().int().positive().max(20).optional(), include_status: z.boolean().optional() },
     },
-    async ({ query, k }) => searchResponse(() => {
+    async ({ query, k, include_status }) => searchResponse(() => {
       const limit = k ?? 10;
       const exclude = model.manifest.retrieval?.exclude_types ?? [];
-      const scoped = model.manifest.retrieval?.section_profile === 'powershell-reference'
-        ? findPowerShellPair(model, query)
-        : { kind: 'not-a-pair' as const };
-      let hits: SectionHit[];
-      if (scoped.kind === 'not-a-pair' && model.manifest.retrieval?.section_profile === 'powershell-reference') {
-        hits = rankPowerShellLanguage(model, query, limit);
-      } else if (scoped.kind === 'not-a-pair') {
+      const resolution = model.manifest.retrieval?.section_profile === 'powershell-reference'
+        ? resolvePowerShellSection(model, query, limit)
+        : undefined;
+      let hits: SectionHit[] = resolution?.hits ?? [];
+      if (!resolution) {
         hits = db ? searchSections(db, query, limit, exclude) : [];
         if (!hits.length) hits = searchSectionsInMemory(model, query, limit);
-      } else {
-        hits = scoped.kind === 'match' ? [scoped.hit] : [];
       }
       const out = hits.map((h) => {
         const breadcrumb = ancestry(model, h.noteId).map((a) => a.title);
         return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}) };
       });
-      return out;
+      return include_status ? { status: resolution?.status ?? (out.length ? 'ranked' : 'no-match'),
+        ...(resolution?.message ? { message: resolution.message } : {}), hits: out } : out;
     }),
   );
 
