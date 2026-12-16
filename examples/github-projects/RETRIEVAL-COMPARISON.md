@@ -31,3 +31,10 @@ is deliberately not executed here. Compare it separately only after defining
 and reviewing a shared, pinned typed-graph fixture; do not install its hooks or
 give it private notes for this audit. Assistant answer accuracy, source
 synthesis and difficult negative cases require a separately scored run.
+
+The additional action-aware cases require the exact section and its ancestors
+for the specific query. They report the first correct rank and earlier
+same-document literal hits in other sections. For example, a Remove parameter
+does not satisfy an Add query, and a command's lead text does not satisfy its
+Options citation. The legacy four-case score is intentionally retained for
+continuity; a bare identifier may legitimately appear under multiple actions.
