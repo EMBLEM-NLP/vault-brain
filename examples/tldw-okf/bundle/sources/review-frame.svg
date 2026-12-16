@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320">
+  <title>Synthetic transcript export review panel</title>
+  <rect width="640" height="320" fill="#192335"/>
+  <rect x="32" y="32" width="576" height="256" rx="14" fill="#26364c"/>
+  <g font-family="system-ui, sans-serif" fill="#fff">
+    <text x="64" y="93" font-size="32">Transcript export review</text>
+    <text x="64" y="164" font-size="24" fill="#ffd16d">Amber checksum</text>
+    <text x="64" y="228" font-size="24">Frame reference</text>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { mkdirSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -84,7 +84,16 @@ export function createSchema(db: Database.Database): void {
 export function openDb(vaultRoot: string): Database.Database {
   const DB = loadDatabase();
   const dbPath = path.join(vaultRoot, '.brain', 'vault-brain.sqlite');
-  mkdirSync(path.dirname(dbPath), { recursive: true });
+  const dir = path.dirname(dbPath);
+  const directory = lstatSync(dir, { throwIfNoEntry: false });
+  if (directory && !directory.isDirectory()) {
+    throw new Error('Vault index needs a regular .brain directory inside the vault');
+  }
+  mkdirSync(dir, { recursive: true });
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const existing = lstatSync(dbPath + suffix, { throwIfNoEntry: false });
+    if (existing && !existing.isFile()) throw new Error('Vault index needs regular SQLite files');
+  }
   const db = new DB(dbPath);
   db.pragma('journal_mode = WAL');
   createSchema(db);
@@ -213,7 +222,7 @@ function buildFtsQuery(raw: string): string {
   return terms.map((t) => `${t}*`).join(' ');
 }
 
-/** Full-text search via FTS5 with BM25 ranking. Falls back to [] on parse errors. */
+/** Full-text search via FTS5 with BM25 ranking. Index errors propagate to the caller. */
 export function searchFts(
   db: Database.Database,
   query: string,
@@ -223,37 +232,33 @@ export function searchFts(
 ): SearchHit[] {
   const q = buildFtsQuery(query);
   if (!q) return [];
-  try {
-    type Row = { id: string; path: string; title: string; summary: string; rank: number };
-    const exFilter = excludeTypes.length
-      ? `AND n.type NOT IN (${excludeTypes.map(() => '?').join(', ')})`
-      : '';
-    const inFilter = includeTypes.length
-      ? `AND n.type IN (${includeTypes.map(() => '?').join(', ')})`
-      : '';
-    const rows = db
-      .prepare(`
-        SELECT n.id, n.path, n.title, n.summary, bm25(notes_fts) AS rank
-        FROM notes_fts
-        JOIN notes n ON n.id = notes_fts.id
-        WHERE notes_fts MATCH ? ${exFilter} ${inFilter}
-        ORDER BY rank
-        LIMIT ?
-      `)
-      .all(q, ...excludeTypes, ...includeTypes, k) as Row[];
-    return rows.map((r) => ({
-      id: r.id,
-      path: r.path,
-      title: r.title ?? r.id,
-      score: Math.round(-r.rank * 100) / 100,
-      snippet: r.summary || '',
-    }));
-  } catch {
-    return [];
-  }
+  type Row = { id: string; path: string; title: string; summary: string; rank: number };
+  const exFilter = excludeTypes.length
+    ? `AND n.type NOT IN (${excludeTypes.map(() => '?').join(', ')})`
+    : '';
+  const inFilter = includeTypes.length
+    ? `AND n.type IN (${includeTypes.map(() => '?').join(', ')})`
+    : '';
+  const rows = db
+    .prepare(`
+      SELECT n.id, n.path, n.title, n.summary, bm25(notes_fts) AS rank
+      FROM notes_fts
+      JOIN notes n ON n.id = notes_fts.id
+      WHERE notes_fts MATCH ? ${exFilter} ${inFilter}
+      ORDER BY rank
+      LIMIT ?
+    `)
+    .all(q, ...excludeTypes, ...includeTypes, k) as Row[];
+  return rows.map((r) => ({
+    id: r.id,
+    path: r.path,
+    title: r.title ?? r.id,
+    score: Math.round(-r.rank * 100) / 100,
+    snippet: r.summary || '',
+  }));
 }
 
-/** Section-level full-text search over heading chunks (BM25). Falls back to [] on errors. */
+/** Section-level full-text search over heading chunks (BM25). Index errors propagate to the caller. */
 export function searchSections(
   db: Database.Database,
   query: string,
@@ -262,43 +267,39 @@ export function searchSections(
 ): SectionHit[] {
   const q = buildFtsQuery(query);
   if (!q) return [];
-  try {
-    type Row = {
-      id: string;
-      note_id: string;
-      heading: string;
-      anchor: string;
-      body: string;
-      path: string;
-      note_title: string;
-      rank: number;
-    };
-    const exFilter = excludeTypes.length
-      ? `AND n.type NOT IN (${excludeTypes.map(() => '?').join(', ')})`
-      : '';
-    const rows = db
-      .prepare(`
-        SELECT c.id, c.note_id, c.heading, c.anchor, c.body,
-               n.path, n.title AS note_title, bm25(chunks_fts) AS rank
-        FROM chunks_fts
-        JOIN chunks c ON c.id = chunks_fts.id
-        JOIN notes n ON n.id = c.note_id
-        WHERE chunks_fts MATCH ? ${exFilter}
-        ORDER BY rank
-        LIMIT ?
-      `)
-      .all(q, ...excludeTypes, k) as Row[];
-    return rows.map((r) => ({
-      id: r.id,
-      noteId: r.note_id,
-      path: r.path,
-      noteTitle: r.note_title ?? r.note_id,
-      heading: r.heading ?? '',
-      anchor: r.anchor ?? '',
-      score: Math.round(-r.rank * 100) / 100,
-      snippet: (r.body ?? '').slice(0, 200),
-    }));
-  } catch {
-    return [];
-  }
+  type Row = {
+    id: string;
+    note_id: string;
+    heading: string;
+    anchor: string;
+    body: string;
+    path: string;
+    note_title: string;
+    rank: number;
+  };
+  const exFilter = excludeTypes.length
+    ? `AND n.type NOT IN (${excludeTypes.map(() => '?').join(', ')})`
+    : '';
+  const rows = db
+    .prepare(`
+      SELECT c.id, c.note_id, c.heading, c.anchor, c.body,
+             n.path, n.title AS note_title, bm25(chunks_fts) AS rank
+      FROM chunks_fts
+      JOIN chunks c ON c.id = chunks_fts.id
+      JOIN notes n ON n.id = c.note_id
+      WHERE chunks_fts MATCH ? ${exFilter}
+      ORDER BY rank
+      LIMIT ?
+    `)
+    .all(q, ...excludeTypes, k) as Row[];
+  return rows.map((r) => ({
+    id: r.id,
+    noteId: r.note_id,
+    path: r.path,
+    noteTitle: r.note_title ?? r.note_id,
+    heading: r.heading ?? '',
+    anchor: r.anchor ?? '',
+    score: Math.round(-r.rank * 100) / 100,
+    snippet: (r.body ?? '').slice(0, 200),
+  }));
 }

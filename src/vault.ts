@@ -2,6 +2,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { loadManifest } from './manifest.js';
+import { readOkfBundle } from './okf.js';
 import {
   parseWikilinks,
   parseCommonMarkLinks,
@@ -56,6 +57,22 @@ function pushMap(map: Map<string, string[]>, key: string, value: string): void {
 /** Load a vault directory into an in-memory model (notes + resolved link graph). */
 export async function loadVault(root: string): Promise<VaultModel> {
   const manifest = await loadManifest(root);
+  if (!manifest) {
+    const bundle = await readOkfBundle(root);
+    const backlinks = new Map<string, string[]>();
+    for (const n of bundle.notes) {
+      for (const target of n.outlinks) pushMap(backlinks, target, n.path);
+    }
+    return {
+      root,
+      standaloneOkf: true,
+      manifest: bundle.manifest,
+      notes: bundle.notes,
+      byPath: new Map(bundle.notes.map((n) => [n.path, n])),
+      byId: new Map(bundle.notes.map((n) => [n.id, n])),
+      backlinks,
+    };
+  }
   const files: string[] = [];
   await walk(root, root, files);
 

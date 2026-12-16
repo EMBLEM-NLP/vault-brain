@@ -1,0 +1,31 @@
+{
+  "fixtureVersion": 1,
+  "specVersion": "0.3",
+  "specRevision": "527e81aff55992be21507e97004286789126f88c",
+  "files": {
+    "guides/TL;DW.md": "8b29fd4a3243eb18e0df35bcf7e075dbafbcb862bb3162ea78b21a09f7cb5838",
+    "index.md": "182bca33751fa9e9bda754948c2c43c250da23e48639c0ab7ecb2ce2b1cdc793",
+    "log.md": "82f2e8901ecb7007f8616e26262ef0507539be6a0cb86d0649366554be1ac375",
+    "reference/Output Checklist.md": "ebceef4265dd7292af59dab5c35e84c575e46e72da997d7a6e39f8ce2749066b",
+    "sources/review-frame.svg": "6264bbcb19f4b0c35bee37ed8f9076f7d14849fc31d1c29fc5fbc49d0368f5fd",
+    "sources/reviewed-plan.json": "6758f55f4f0c525e3bd8a5be68ec836ee30de16181d3fa24b7d747a75848512c",
+    "sources/synthetic-transcript.vtt": "c7279a8eda1e81d0c68e2d2fc1c4458de477cec5e7dd91d6485e704bbab72dd5"
+  },
+  "expected": {
+    "conceptCount": 2,
+    "search": "amber checksum",
+    "guideId": "guides/TL%3BDW",
+    "guidePath": "guides/TL;DW",
+    "citation": "guides/TL%3BDW#verify-the-amber-checksum",
+    "heading": "Verify the amber checksum",
+    "text": "the review panel shows an amber checksum",
+    "outlinks": [
+      "reference/Output Checklist"
+    ],
+    "ambiguous": [
+      "review-result",
+      "review-result-2"
+    ],
+    "missing": "nonexistent-heading"
+  }
+}

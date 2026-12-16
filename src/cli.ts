@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { existsSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -34,7 +35,8 @@ async function main(): Promise<void> {
     const model = await loadVault(root);
     const dbPath = path.join(root, '.brain', 'vault-brain.sqlite');
     let hits;
-    if (existsSync(dbPath)) {
+    // An old index can describe files that are no longer OKF concepts.
+    if (!model.standaloneOkf && existsSync(dbPath)) {
       const db = openDb(root);
       hits = searchFts(db, q, 10, model.manifest.retrieval?.exclude_types ?? []);
       db.close();
@@ -48,15 +50,18 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'serve') {
-    const root = rest[0] ?? '.';
-    const model = await loadVault(root);
-    const dbPath = path.join(root, '.brain', 'vault-brain.sqlite');
-    const db = existsSync(dbPath) ? openDb(root) : undefined;
-    const server = buildServer(model, db);
+    const roots = rest.filter((arg) => !arg.startsWith('-'));
+    const flags = rest.filter((arg) => arg.startsWith('-'));
+    if (roots.length > 1 || flags.length > 1 || flags.some((flag) => flag !== '--read-only')) {
+      console.error('usage: brain serve [vault-root] [--read-only]');
+      process.exit(2);
+    }
+    const model = await loadVault(roots[0] ?? '.');
+    // The stdio service never opens an on-disk index or creates SQLite sidecars.
+    // In-memory retrieval uses the same snapshot as direct note/section lookups.
+    const server = buildServer(model);
     await server.connect(new StdioServerTransport());
-    console.error(
-      `vault-brain serving "${model.manifest.vault.name}" (${model.notes.length} notes, FTS: ${db ? 'on' : 'off'}) over stdio`,
-    );
+    console.error(`vault-brain serving ${model.notes.length} notes over stdio (read-only, in-memory index)`);
     return;
   }
 

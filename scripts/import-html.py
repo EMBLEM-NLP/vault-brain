@@ -5,6 +5,7 @@ npm run index -- snapshot-1
 
 Use a new output path for each import. Compare snapshots before switching vaults.
 Only static headings, paragraphs, lists and links to known pages are mapped.
+Directory links resolve when the snapshot has a single index.html or index.htm.
 Fragments preserve source identifiers, which may differ from Markdown anchors.
 """
 import argparse
@@ -61,6 +62,11 @@ class Page(HTMLParser):
                     except ValueError:
                         # Malformed source links are retained as text, never followed.
                         return
+                    if target.endswith('/'):
+                        indexes = [target + name for name in ('index.html', 'index.htm')
+                                   if target + name in self.urls]
+                        if len(indexes) == 1:
+                            target = indexes[0]
                     if target in self.urls:
                         fragment = '#' + quote(anchor, safe='%-') if anchor else ''
                         self.parts.append(f'[[Pages/{slug(target)}{fragment}|')
@@ -122,7 +128,8 @@ def build(source, dest, base, version):
         root = Path(stage) / 'snapshot'
         (root / 'Pages').mkdir(parents=True)
         (root / '.brain').mkdir()
-        (root / '.brain/manifest.yaml').write_text(json.dumps(manifest, indent=2), encoding='utf8')
+        with (root / '.brain/manifest.yaml').open('x', encoding='utf8', newline='\n') as out:
+            out.write(json.dumps(manifest, indent=2))
         for url, path in sorted(pages.items()):
             data = path.read_bytes()
             parser = Page(url, pages)
@@ -133,7 +140,7 @@ def build(source, dest, base, version):
                             source_sha256=hashlib.sha256(data).hexdigest())
             front = ''.join(f'{k}: {json.dumps(v, ensure_ascii=False)}\n' for k, v in metadata.items())
             body = re.sub(r'\n(?: *\n)+', '\n\n', ''.join(parser.parts).strip())
-            with (root / 'Pages' / (slug(url) + '.md')).open('x', encoding='utf8') as out:
+            with (root / 'Pages' / (slug(url) + '.md')).open('x', encoding='utf8', newline='\n') as out:
                 out.write(f'---\n{front}---\n\n{body}\n')
         root.rename(dest)
 

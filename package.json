@@ -4,6 +4,14 @@
   "private": true,
   "description": "Vault-agnostic agent brain: turns a spec-conforming Obsidian vault into an MCP knowledge server (retrieval + graph + memory). Repo: grandMA2-user.manual-agent.brain.",
   "type": "module",
+  "bin": {
+    "vault-brain": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "examples/sample-vault",
+    "examples/tldw-okf"
+  ],
   "license": "UNLICENSED",
   "engines": {
     "node": ">=20"
@@ -11,8 +19,12 @@
   "scripts": {
     "build": "tsc",
     "check:okf": "node scripts/check-okf.mjs",
+    "check:tldw-fixture": "node scripts/check-tldw-fixture.mjs",
+    "audit:execution": "node scripts/execution-audit.mjs",
+    "audit:verify": "node scripts/verify-execution-audit.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
+    "test:execution-evidence": "node --test test/execution-evidence.test.mjs",
     "index": "tsx src/cli.ts index",
     "query": "tsx src/cli.ts query",
     "serve": "tsx src/cli.ts serve",
@@ -25,6 +37,7 @@
     "@modelcontextprotocol/sdk": "^1.12.0",
     "better-sqlite3": "^9.6.0",
     "gray-matter": "^4.0.3",
+    "markdown-it": "^15.1.0",
     "yaml": "^2.5.0",
     "zod": "^3.23.8"
   },
@@ -34,6 +47,7 @@
   "devDependencies": {
     "@eslint/js": "^9.13.0",
     "@types/better-sqlite3": "^7.6.12",
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.8.0",
     "eslint": "^9.13.0",
     "husky": "^9.1.7",
