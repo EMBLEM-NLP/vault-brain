@@ -41,6 +41,25 @@ class Page(HTMLParser):
         self.heading = False
         self.title = []
         self.link = False
+        self.list_depth = 0
+        self.start_of_line = True
+        self.empty_item = False
+
+    def emit(self, text):
+        if self.start_of_line or self.empty_item:
+            text = text.lstrip()
+            if not text:
+                return
+            if self.start_of_line:
+                self.parts.append('  ' * self.list_depth)
+        self.parts.append(text)
+        self.start_of_line = False
+        self.empty_item = False
+
+    def block_break(self):
+        if not self.empty_item:
+            self.parts.append('\n\n')
+            self.start_of_line = True
 
     def handle_starttag(self, tag, attrs):
         if tag in ('head', 'script', 'style', 'template'):
@@ -48,11 +67,17 @@ class Page(HTMLParser):
         elif not self.hidden:
             if re.fullmatch('h[1-6]', tag):
                 self.heading = tag == 'h1' and not self.title
-                self.parts.append('\n\n' + '#' * int(tag[1]) + ' ')
+                self.block_break()
+                self.emit('#' * int(tag[1]) + ' ')
             elif tag in ('p', 'br', 'div', 'section'):
-                self.parts.append('\n\n')
+                self.block_break()
+            elif tag in ('ul', 'ol'):
+                self.block_break()
+                self.list_depth += 1
             elif tag == 'li':
-                self.parts.append('\n- ')
+                self.parts.append('\n' + '  ' * max(0, self.list_depth - 1) + '- ')
+                self.start_of_line = False
+                self.empty_item = True
             elif tag == 'a':
                 href = dict(attrs).get('href')
                 if href:
@@ -69,7 +94,7 @@ class Page(HTMLParser):
                             target = indexes[0]
                     if target in self.urls:
                         fragment = '#' + quote(anchor, safe='%-') if anchor else ''
-                        self.parts.append(f'[[Pages/{slug(target)}{fragment}|')
+                        self.emit(f'[[Pages/{slug(target)}{fragment}|')
                         self.link = True
 
     def handle_endtag(self, tag):
@@ -78,12 +103,17 @@ class Page(HTMLParser):
         elif not self.hidden:
             if re.fullmatch('h[1-6]', tag):
                 self.heading = False
-                self.parts.append('\n\n')
+                self.block_break()
             elif tag == 'a' and self.link:
-                self.parts.append(']]')
+                self.emit(']]')
                 self.link = False
             elif tag in ('p', 'div', 'section'):
-                self.parts.append('\n\n')
+                self.block_break()
+            elif tag in ('ul', 'ol'):
+                self.list_depth = max(0, self.list_depth - 1)
+                self.block_break()
+            elif tag == 'li':
+                self.empty_item = False
 
     def handle_data(self, text):
         if self.hidden:
@@ -91,7 +121,10 @@ class Page(HTMLParser):
         text = re.sub(r'\s+', ' ', text)
         if self.heading:
             self.title.append(text)
-        self.parts.append(text.replace('[', '&#91;').replace(']', '&#93;'))
+        text = re.sub(r'[\\`*_<>#+\-.=~)]', lambda match: '\\' + match[0], text)
+        text = (text.replace('&', '&amp;').replace('[', '&#91;').replace(']', '&#93;')
+                .replace('|', '&#124;'))
+        self.emit(text)
 
 
 def build(source, dest, base, version):

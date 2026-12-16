@@ -43,6 +43,26 @@ class ImportTest(unittest.TestCase):
             self.assertIn('Ambiguous index', start)
             self.assertIn('Malformed', start)
 
+    def test_literal_text_and_list_structure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'src'
+            src.mkdir()
+            (src / 'list.html').write_text(
+                '<h1>Fixture</h1><p>## Literal heading</p>'
+                '<ul><li>\n<p>First item</p><p>Second paragraph</p>'
+                '<ul><li><p>Nested item</p></li></ul>'
+                '<p>After nesting</p></li><li><p>Last item</p></li></ul>'
+                '<h2>Actual section</h2>', encoding='utf8')
+            dest = root / 'snapshot'
+            build(src, dest, 'https://example.org/docs/', '1')
+            note = next((dest / 'Pages').glob('*.md')).read_text(encoding='utf8')
+            self.assertIn(r'\#\# Literal heading', note)
+            self.assertNotIn('\n## Literal heading', note)
+            self.assertIn('- First item\n\n  Second paragraph\n\n  - Nested item'
+                          '\n\n  After nesting\n\n- Last item', note)
+            self.assertIn('\n## Actual section', note)
+
     def test_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
