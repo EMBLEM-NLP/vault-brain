@@ -10,6 +10,29 @@ build = runpy.run_path(str(Path(__file__).with_name('import-html.py')))['build']
 
 
 class ImportTest(unittest.TestCase):
+    def test_path_encoding_and_invalid_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'src'
+            src.mkdir()
+            (src / 'start.html').write_text(
+                '<h1>Start</h1><a href="beam width.html">Raw</a>'
+                '<a href="%62eam%20width.html">Encoded</a>'
+                '<a href="beam%2Fwidth.html">Not the same path</a>'
+                '<a href="http://[invalid">Malformed</a>', encoding='utf8')
+            (src / 'beam width.html').write_text('<h1>Beam</h1>', encoding='utf8')
+            dest = root / 'snapshot'
+            build(src, dest, 'https://example.org/docs/', '1')
+            notes = {p.stem: p.read_text(encoding='utf8')
+                     for p in (dest / 'Pages').glob('*.md')}
+            target = next(k for k, v in notes.items() if 'title: "Beam"' in v)
+            start = next(v for v in notes.values() if 'title: "Start"' in v)
+            self.assertIn(f'[[Pages/{target}|Raw]]', start)
+            self.assertIn(f'[[Pages/{target}|Encoded]]', start)
+            self.assertEqual(start.count('[[Pages/'), 2)
+            self.assertIn('Not the same path', start)
+            self.assertIn('Malformed', start)
+
     def test_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
