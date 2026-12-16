@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
+import { log } from 'node:console';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import process from 'node:process';
+import { URL, fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
@@ -116,13 +118,13 @@ async function run() {
   }
   const historical = JSON.parse(await readFile(new URL('./receipt.json', import.meta.url)));
   const baselineDifferences = files.filter((f) => historical.sha256?.[f.id] !== f.rawHash).map((f) => f.id);
-  console.log(JSON.stringify({
+  log(JSON.stringify({
     schema: 'github-projects-retrieval-comparison-v1',
     runId: randomUUID(), startedAt, finishedAt: new Date().toISOString(),
     revision, dirty, cliEntrySha256: hash(await readFile(cli)), node: process.version, k,
     baselines: { filesOnly: 'local heading sections with token overlap (ICM-inspired, no agent)', vaultBrain: 'MCP stdio search_sections + get_note (in_memory)', graphMemoryStarter: 'not run' },
     manifestSha256: hash(manifest), historicalChangedSourceIds: baselineDifferences,
-    sources: files.map(({ sections, ...source }) => source), results,
+    sources: files.map(({ id, url, rawHash, markdownHash }) => ({ id, url, rawHash, markdownHash })), results,
   }, null, 2));
 }
 
