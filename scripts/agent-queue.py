@@ -1,5 +1,7 @@
 """Plan reviewed Vault Brain tasks. Explicit --run creates local Codex workers."""
 import argparse
+import hashlib
+import tempfile
 import json
 import os
 import re
@@ -75,8 +77,11 @@ def plan(rows, root, reviews=None, active=None):
             return reviews[n]
         if row.get('assignees'):
             return 'assigned'
-        if n != active and (root / str(n)).exists():
-            return 'reserved locally'
+        if n != active:
+            if (root / 'handoffs' / f'{n}.json').exists():
+                return 'local handoff recorded; reconcile before dispatch'
+            if (root / str(n)).exists():
+                return 'reserved locally'
         pending = [d for d in deps if issues.get(d, {}).get('state') != 'closed'
                    or issues[d].get('state_reason') != 'completed'
                    or issues[d]['title'] != TASKS[d][0]]
@@ -105,6 +110,50 @@ def save(folder, record):
     pending = folder / 'receipt.tmp'
     pending.write_text(json.dumps(record, indent=2))
     pending.replace(folder / 'receipt.json')
+
+
+def file_digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def record_local_handoff(root, issue, base, patch, evidence):
+    """Record an operator's local verification, not independent proof or approval."""
+    record = dict(repository=REPO, issue=issue, base=base,
+                  state='verified locally / draft not published',
+                  decision='publish an approved draft or keep local',
+                  patch_sha256=file_digest(patch), evidence_sha256=file_digest(evidence))
+    folder = root / 'handoffs'
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = folder / f'{issue}.json'
+    with tempfile.NamedTemporaryFile(mode='w', dir=folder, encoding='utf-8') as pending:
+        pending.write(json.dumps(record, indent=2) + '\n')
+        pending.flush()
+        os.fsync(pending.fileno())
+        try:
+            os.link(pending.name, target)
+        except FileExistsError:
+            if json.loads(target.read_text(encoding='utf-8')) != record:
+                raise RuntimeError('conflicting handoff; review the existing receipt')
+    return record
+
+
+def local_handoffs(root):
+    """Report local evidence without GitHub/API/model calls or private log content."""
+    for path in sorted((root / 'handoffs').glob('*.json')):
+        row = json.loads(path.read_text(encoding='utf-8'))
+        print(f"#{int(path.stem)} {row['state']} | {row['decision']}")
+    for path in sorted(root.glob('[0-9]*/receipt.json')):
+        row = json.loads(path.read_text(encoding='utf-8'))
+        state = row.get('state')
+        n = int(path.parent.name)
+        if state == 'reviewed':
+            print(f'#{n} verified locally / draft not published | publish an approved draft or keep local')
+        elif state == 'publication pending verification':
+            print(f'#{n} publication outcome unverified | check branch and draft before retrying')
+        elif state == 'sync pending':
+            print(f'#{n} draft exists / Project #8 sync pending')
+        elif state == 'draft synced':
+            print(f'#{n} draft synced to Project #8')
 
 
 REPORT = {
@@ -179,12 +228,14 @@ Run relevant tests. Report results, paths, limitations and blockers."""
                         verify_origin(sha)
                         check()
                     before_write()
+                    record.update(state='publication pending verification')
+                    save(folder, record)
                     url = publish(n, TASKS[n][0], sha, approved, before_write)
                     record.update(state='sync pending', url=url)
                     save(folder, record)
                     reconcile(folder, record)
         except BaseException as exc:
-            if record['state'] != 'sync pending':
+            if record['state'] not in ('publication pending verification', 'sync pending'):
                 record['state'] = 'failed'
             record['error'] = type(exc).__name__
             save(folder, record)
@@ -230,12 +281,24 @@ def main():
     mode.add_argument('--run', type=int, nargs='+', choices=TASKS)
     mode.add_argument('--auto', type=int, nargs='+', choices=TASKS,
                       help='allowlist for leased execution and independent review')
+    mode.add_argument('--handoffs', action='store_true', help='show local delivery checkpoints')
+    mode.add_argument('--record-verified', type=int, metavar='ISSUE',
+                      help='record evidence verified locally with no draft or board update')
+    parser.add_argument('--patch', type=Path)
+    parser.add_argument('--evidence', type=Path)
+    parser.add_argument('--base')
     parser.add_argument('--publish', action='store_true', help='allow draft PRs and Project 8 updates')
     parser.add_argument('--jobs', type=int, choices=[1, 2, 3], default=1)
     parser.add_argument('--cycles', type=int, default=1)
     parser.add_argument('--interval', type=int, default=900)
     parser.add_argument('--limit', type=int, default=3)
     args = parser.parse_args()
+    if args.record_verified is not None:
+        if (args.record_verified <= 0 or not args.patch or not args.evidence
+                or not re.fullmatch('[a-f0-9]{40}', args.base or '')):
+            parser.error('--record-verified requires a positive issue number, --patch, --evidence and full --base SHA')
+    elif args.patch or args.evidence or args.base:
+        parser.error('--patch, --evidence and --base require --record-verified')
     if not args.auto and (args.publish or args.cycles != 1):
         parser.error('publication and repeated execution require --auto')
     if not (1 <= args.cycles <= 96 and 60 <= args.interval <= 86400 and 1 <= args.limit <= 12):
@@ -244,6 +307,13 @@ def main():
     if len(set(selected)) != len(selected) or (args.run and len(selected) > args.limit):
         parser.error('select unique tasks within the batch limit')
     root = Path(output('git', 'rev-parse', '--git-common-dir')).resolve() / 'vault-workers'
+    if args.handoffs:
+        local_handoffs(root)
+        return
+    if args.record_verified is not None:
+        receipt = record_local_handoff(root, args.record_verified, args.base, args.patch, args.evidence)
+        print(f"#{receipt['issue']} {receipt['state']} | {receipt['decision']}")
+        return
     sha = output('git', 'rev-parse', 'HEAD')
     if args.auto:
         home = Path(os.environ.get('VAULT_WORKER_CODEX_HOME', ''))

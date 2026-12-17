@@ -30,6 +30,19 @@ This example performs up to four checks, 900 seconds apart after each cycle, wit
 
 Add `--publish` only for a reviewed allowlist authorized for automatic draft publication. A worker must report passed checks and an independent reviewer must approve the exact diff. Worker test claims are self-reported. GitHub CI and human review remain necessary. Publication creates a new content-addressed branch and a draft PR, then moves the issue and draft into In Progress on Project #8 while preserving Done. No automatic merge, issue closure, release, or billing change occurs. Publication is public. Use only public fixtures. File and secret checks are heuristic.
 
+## Local verification handoff
+
+When a manually verified patch has no GitHub draft, record that checkpoint before handing it off:
+
+```sh
+python3 scripts/agent-queue.py --record-verified 58 --base <full-base-sha> --patch <patch-file> --evidence <test-log>
+python3 scripts/agent-queue.py --handoffs
+```
+
+This locally attests that an operator verified the work. It stores hashes, not the files or their contents, under the clone's common Git directory. An exact repeat is harmless; conflicting input needs operator review. The report makes the next decision explicit: publish an approved draft or keep local. A manual receipt prevents a duplicate dispatch if the issue is also in the reviewed queue. After resolving the handoff, archive its receipt outside the active handoff directory. A local receipt is not visible to GitHub, Projects, other clones or Actions, and does not authorize publication.
+
+For autonomous runs, an independently reviewed tree with no publication prints the same checkpoint. A failed or interrupted publication attempt is shown as outcome unverified, not as unpublished. Check the remote branch and draft before any retry. Only the existing scoped publication path can transition the board; never infer Done from local tests.
+
 ## Stop and recover
 
 Place a file named STOP inside the printed vault-workers directory under the common Git directory. SIGINT or SIGTERM also requests shutdown. Stop, eligibility, open reviews and ownership are checked during work at approximately 60-second intervals and before publication. State changes are not atomic with GitHub writes. An in-flight operation may finish. API failures stop the batch. Use a single scheduler per clone. Manual mode has local reservations only and must not overlap automatic mode for the same issues.

@@ -81,6 +81,33 @@ else:
                 raise AssertionError('failed worker allowed')
         run()
         assert not receipts.exists()
+        # A local verification decision stays visible with no API, model or board access.
+        evidence = root / 'checks.log'
+        artifact = root / 'candidate.patch'
+        evidence.write_text('fixture checks passed')
+        artifact.write_text('fixture patch')
+        api_calls = []
+        with patch.dict(q, read_issues=lambda: api_calls.append('issues'),
+                        open_reviews=lambda: api_calls.append('prs')):
+            local = ('--record-verified', '15', '--base', 'f' * 40,
+                     '--patch', str(artifact), '--evidence', str(evidence))
+            run(*local)
+            row = receipts / 'handoffs' / '15.json'
+            data = row.read_bytes()
+            run(*local)
+            assert row.read_bytes() == data
+            run('--handoffs')
+            assert not api_calls and not sent
+            artifact.write_text('changed patch')
+            try:
+                run(*local)
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError('conflicting receipt overwritten')
+            assert row.read_bytes() == data
+        assert 'reconcile before dispatch' in q['snapshot'](receipts)[15]
+        row.unlink()  # Test an unrelated existing delivery path separately.
         with patch.dict(q, sync=lambda *_: (_ for _ in ()).throw(OSError('offline'))):
             try:
                 run('--auto', '15', '14', '17', '--publish', '--limit', '1')
