@@ -1,5 +1,7 @@
 """Run python3 scripts/test-import-html.py after npm ci in the checkout."""
 import hashlib
+import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -63,6 +65,79 @@ class ImportTest(unittest.TestCase):
                           '\n\n  After nesting\n\n- Last item', note)
             self.assertIn('\n## Actual section', note)
 
+    def test_documentation_fixture_preserves_structure_and_provenance(self):
+        source = Path(__file__).resolve().parent.parent / 'test/fixtures/html-manual'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / 'snapshot'
+            build(source, dest, 'https://example.org/manual/', '2.1')
+            build(source, root / 'replay', 'https://example.org/manual/', '2.1')
+            files = {p.relative_to(dest): p.read_bytes() for p in dest.rglob('*') if p.is_file()}
+            self.assertEqual(files, {p.relative_to(root / 'replay'): p.read_bytes()
+                                     for p in (root / 'replay').rglob('*') if p.is_file()})
+            if os.name == 'posix':
+                for private_dir in (dest, dest / '.brain/source-html'):
+                    self.assertEqual(private_dir.stat().st_mode & 0o077, 0)
+            subprocess.run(['git', 'init', '-q', str(dest)], check=True)
+            staged = subprocess.check_output(
+                ['git', '-C', str(dest), '-c', 'core.excludesFile=/dev/null',
+                 'add', '--dry-run', '--', '.'], text=True)
+            self.assertIn('Pages/', staged)
+            self.assertNotIn('.brain/source-html/', staged)
+            self.assertNotIn('.brain/import-provenance.json', staged)
+            receipt = json.loads(files[Path('.brain/import-provenance.json')])
+            self.assertEqual(receipt['converter'], 'vault-brain-html/2')
+            self.assertEqual(receipt['source_version'], '2.1')
+            self.assertEqual(len(receipt['documents']), 2)
+            pages = {}
+            for document in receipt['documents']:
+                filename = document['source_url'].rsplit('/', 1)[1]
+                raw = files[Path(document['raw_path'])]
+                note = files[Path(document['note_path'])]
+                self.assertEqual(raw, (source / filename).read_bytes())
+                self.assertEqual(document['raw_sha256'], hashlib.sha256(raw).hexdigest())
+                self.assertEqual(document['note_sha256'], hashlib.sha256(note).hexdigest())
+                self.assertIn(document['raw_sha256'].encode(), note)
+                pages[filename] = (document, note.decode())
+            document, guide = pages['guide.html']
+            fields_document, fields = pages['fields.html']
+            self.assertEqual(document['selection'], 'article')
+            self.assertEqual(document['warnings'], [])
+            self.assertEqual(fields_document['selection'], 'main')
+            self.assertEqual(fields_document['warnings'], ['merged-table'])
+            self.assertIn('## Colour options', guide)
+            self.assertIn('## Install in order', guide)
+            self.assertIn('| Option | Value |\n| --- | --- |\n| @--amber@ | Purple |\n| @--indigo@ | Teal |'.replace('@', chr(96)), guide)
+            self.assertIn('4. Prepare fixture\\.\n\n   8. Check power\\.\n\n'
+                          '   9. Check address\\.\n\n5. Confirm fixture\\.', guide)
+            self.assertIn('> **Warning:** Disconnect power', guide)
+            self.assertIn('~~~bash\nlantern apply \\\n  --target "desk light" \\\n'
+                          '  --amber purple\n~~~', guide)
+            self.assertIn('[External reference](https://example.net/fixture?guide=1&chapter=2#values)', guide)
+            for unwanted in ('noise', 'javascript:', 'data:text', 'user@example.net', 'example.net:no'):
+                self.assertNotIn(unwanted, guide)
+            self.assertIn('[[Pages/' + Path(fields_document['note_path']).stem + '#choice-01|Field reference]]', guide)
+            self.assertIn('Table requires review; see the original table at <https://example.org/manual/fields.html>', fields)
+            self.assertNotIn('| Internal | Alpha |', fields)
+
+    def test_ambiguous_and_empty_extraction_never_publish_a_partial_snapshot(self):
+        cases = (
+            ('<main><h1>One</h1></main><main><h1>Two</h1></main>', 'ambiguous extraction'),
+            ('<main><article>A</article><article>B</article></main>', 'ambiguous extraction'),
+            ('<main><article><nav>Menu</nav></article></main>', 'empty extraction'),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / 'src'
+            src.mkdir()
+            (src / 'a.html').write_text('<main><h1>Valid first page</h1></main>', encoding='utf8')
+            for html, expected in cases:
+                with self.subTest(expected=expected):
+                    (src / 'z.html').write_text(html, encoding='utf8')
+                    with self.assertRaisesRegex(ValueError, f'z.html: {expected}'):
+                        build(src, root / 'snapshot', 'https://example.org/docs/', '1')
+                    self.assertFalse((root / 'snapshot').exists())
+
     def test_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -83,7 +158,7 @@ class ImportTest(unittest.TestCase):
 
             def snapshot_bytes(name):
                 dest = root / name
-                files = [dest / '.brain/manifest.yaml', *dest.glob('Pages/*.md')]
+                files = [file for file in dest.rglob('*') if file.is_file()]
                 return {file.relative_to(dest): file.read_bytes() for file in files}
 
             first = snapshot('first')
