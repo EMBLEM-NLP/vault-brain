@@ -24,12 +24,17 @@ export function slugifyAnchor(s: string): string {
  * `chunk: by-heading`). Content before the first such heading — including a leading
  * `# Title` — becomes the lead chunk. Duplicate heading anchors are de-duped (`-2`, `-3`).
  */
-export function chunkBody(noteId: string, body: string): Chunk[] {
+export function chunkBody(
+  noteId: string,
+  body: string,
+  observeHeading?: (line: number, anchor: string, heading: string) => void,
+): Chunk[] {
   const chunks: Chunk[] = [];
   const used = new Map<string, number>();
   const offsets = lineOffsets(body);
   let start = 0;
   let heading = '';
+  let headingLine = -1;
   let level = 0;
 
   const flush = (end: number): void => {
@@ -45,6 +50,7 @@ export function chunkBody(noteId: string, body: string): Chunk[] {
       used.set(anchor, n);
       if (n > 1) anchor = `${anchor}-${n}`;
     }
+    if (headingLine >= 0) observeHeading?.(headingLine, anchor, heading);
     chunks.push({
       id: anchor ? `${noteId}#${anchor}` : noteId,
       noteId,
@@ -65,6 +71,7 @@ export function chunkBody(noteId: string, body: string): Chunk[] {
     flush(block.map[0]);
     start = block.map[1];
     heading = title;
+    headingLine = block.map[0];
     level = block.markup.length;
   }
   flush(offsets.length - 1);
