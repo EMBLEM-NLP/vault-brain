@@ -1,15 +1,15 @@
 # Local HTML manual snapshots
 
 Import only authorized, previously saved UTF-8 HTML files. The importer is
-offline and uses Python's standard library; it never loads scripts or follows
-links over the network. Choose a new output directory for each refresh:
+offline and uses Python's standard library for HTML conversion plus the local
+Vault Brain Node.js parser for fragment mapping; it never loads source scripts or follows links. Choose a new output directory for each refresh:
 
 ~~~sh
+npm ci
 python3 scripts/import-html.py input-html/ snapshot-1 \
   --base https://example.org/manual/ --version 1
 python3 scripts/import-html.py refreshed-html/ snapshot-2 \
   --base https://example.org/manual/ --version 2
-npm ci
 python3 scripts/test-import-html.py
 npm run index -- snapshot-2
 ~~~
@@ -30,8 +30,22 @@ language-marked preformatted code, warnings, safe HTTP(S) reference URLs, and
 rectangular tables with one header row and inline-only cells. Reversed or
 discontinuous numbering and unsupported tables keep a source link and emit a
 review warning. A merged table is not flattened into guessed row relationships.
-Source fragment identifiers are kept as originally referenced; this does not
-prove that they map to runtime citation anchors.
+Known deep links map only to unique HTML IDs on retrievable headings. The same
+runtime parser assigns the Markdown anchors including duplicate-heading suffixes;
+Python does not reimplement those rules. The original deep link remains stable
+when a heading label changes but its HTML ID is unchanged. An unsupported or
+ambiguous/missing fragment keeps a readable page-level link when the page is
+available. Missing pages are not fabricated. In heading labels, internal links
+stay page-level so target resolution cannot change the heading's own identity.
+
+The private .brain/import-fragments.json receipt records original reference URLs,
+their target status, and verified original IDs alongside runtime section IDs.
+Both MCP search_sections and section get_note expose an optional sourceUrl for
+a verified snapshot mapping. The reader requires matching hashes for the current
+note and the stored mappings, and validates the URL and exact heading. Edited
+notes, altered mappings, or missing receipts suppress citation URLs without
+breaking normal retrieval. These hashes detect stale or altered snapshot files;
+they are not signatures or proof the source HTML was authentic.
 
 Each snapshot contains `.brain/import-provenance.json`, linking the original
 URL/version, retained original bytes under `.brain/source-html/`, raw and
@@ -60,7 +74,7 @@ removed control elements before invoking
 The alternative preserved flags, nested ordered starts, command bytes and
 language. It silently flattened a rowspan into a blank repeated cell and
 preserved untrusted link schemes without an additional filtering step. We use
-the standard-library backend for these fixtures: it needs no new install,
+the standard-library backend for these fixtures: it needs no additional HTML conversion dependency,
 keeps deterministic failure/warning behavior, and does not guess table or
 link semantics. Some vendor HTML may require a reviewed site-specific
 extractor; keep the source snapshot separate from the generated vault.

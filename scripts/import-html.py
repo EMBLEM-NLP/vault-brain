@@ -7,7 +7,8 @@ Use a new output path for each import. Compare snapshots before switching vaults
 Static headings, lists, code, simple tables and safe links are mapped.
 Raw HTML and conversion receipts are retained under .brain/; no browser runs.
 Directory links resolve when the snapshot has a single index.html or index.htm.
-Fragments preserve source identifiers, which may differ from Markdown anchors.
+Known HTML heading fragments are mapped through the Vault Brain runtime parser.
+Run npm ci in this checkout before importing; Node.js executes only the local parser.
 """
 import argparse
 from dataclasses import dataclass, field
@@ -17,8 +18,10 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from urllib.parse import quote, quote_from_bytes, unquote_to_bytes, urldefrag, urljoin, urlsplit, urlunsplit
 
 
@@ -136,6 +139,27 @@ class Renderer:
     def __init__(self, url, urls):
         self.url, self.urls = url, urls
         self.warnings = []
+        self.marker = f'VAULT-BRAIN-HEADING-{uuid4().hex}-'
+        self.marked_ids = []
+        self.in_heading = False
+        self.fragments = None
+        self.references = []
+
+    def render(self, node, skip_header):
+        self.marked_ids = []
+        self.references = []
+        body = self.body(node, skip_header)
+        ids = {}
+        pattern = re.compile(re.escape(self.marker) + r'(\d+);')
+        lines = []
+        for line_no, line in enumerate(body.split('\n')):
+            markers = list(pattern.finditer(line))
+            if len(markers) > 1:
+                raise ValueError('multiple HTML heading candidates in one Markdown line')
+            if markers:
+                ids[line_no] = self.marked_ids[int(markers[0][1])]
+            lines.append(pattern.sub('', line))
+        return '\n'.join(lines), ids
 
     def warn(self, code):
         self.warnings.append(code)
@@ -159,8 +183,26 @@ class Renderer:
             if len(indexes) == 1:
                 target = indexes[0]
         if target in self.urls:
-            fragment = '#' + quote(anchor, safe='%-') if anchor else ''
-            return f'[[Pages/{slug(target)}{fragment}|{label}]]'
+            page = f'Pages/{slug(target)}'
+            matched = None
+            if anchor and self.fragments is not None:
+                if re.search(r'%(?![a-fA-F0-9]{2})', anchor):
+                    status = 'invalid_fragment'
+                else:
+                    try:
+                        fragment = unquote_to_bytes(anchor).decode('utf-8')
+                        status, matched = self.fragments[target].get(fragment, ('missing_fragment', None))
+                    except UnicodeDecodeError:
+                        status = 'invalid_fragment'
+                if self.in_heading and matched:
+                    status, matched = 'unsupported_link_context', None
+                self.references.append(dict(source_url=self.url, original_url=url, target_url=target,
+                                            status=status, section_id=matched and matched['section_id']))
+            destination = '#' + matched['anchor'] if matched else ''
+            return f'[[{page}{destination}|{label}]]'
+        if anchor and self.fragments is not None and is_local_page(target, self.base):
+            self.references.append(dict(source_url=self.url, original_url=url, target_url=target,
+                                        status='missing_page', section_id=None))
         # No external resource is opened. Escape Markdown delimiters without losing URL query semantics.
         safe_url = quote(url, safe=":/?#@!$&'*+,;=%-._~")
         return f'[{label}]({safe_url})' if label else f'<{safe_url}>'
@@ -204,8 +246,19 @@ class Renderer:
     def block(self, node):
         tag = node.tag
         if re.fullmatch(r'h[1-6]', tag):
-            label = ''.join(self.inline(child) for child in node.children).strip()
-            return '#' * int(tag[1]) + ' ' + label if label else ''
+            self.in_heading = True
+            try:
+                label = ''.join(self.inline(child) for child in node.children).strip()
+            finally:
+                self.in_heading = False
+            if not label:
+                return ''
+            fragment = node.attrs.get('id')
+            marker = ''
+            if fragment:
+                marker = f'{self.marker}{len(self.marked_ids)};'
+                self.marked_ids.append(fragment)
+            return '#' * int(tag[1]) + ' ' + label + marker
         if tag == 'pre':
             value = raw_text(node).replace('\r\n', '\n').replace('\r', '\n')
             if not value:
@@ -301,19 +354,74 @@ class Renderer:
 CONVERTER = 'vault-brain-html/2'
 
 
-def convert(source, url, urls, fallback_title):
-    selected, selection = select_body(Document(source).root)
+def walk_all(node):
+    yield node
+    for item in node.children:
+        if isinstance(item, Element):
+            yield from walk_all(item)
+
+
+def is_local_page(url, base):
+    target, source = urlsplit(url), urlsplit(base)
+    return ((target.scheme, target.netloc) == (source.scheme, source.netloc)
+            and target.path.startswith(source.path))
+
+
+def prepare(source, url, urls, fallback_title, base):
+    doc = Document(source).root
+    selected, selection = select_body(doc)
     renderer = Renderer(url, urls)
+    renderer.base = base
     if selection == 'body-fallback':
         renderer.warn('no-semantic-body')
     if not raw_text(selected).strip():
         raise ValueError('empty extraction: documentation body has no readable text')
-    body = renderer.body(selected, skip_header=selection == 'body-fallback')
+    body, ids = renderer.render(selected, selection == 'body-fallback')
     if not body:
         raise ValueError('empty extraction: documentation body has no readable blocks')
     heading = next((node for node in elements(selected) if node.tag == 'h1'), None)
     title = re.sub(r'\s+', ' ', raw_text(heading)).strip() if heading else fallback_title
-    return body, title or fallback_title, selection, renderer.warnings
+    all_ids = {}
+    for node in walk_all(doc):
+        fragment = node.attrs.get('id')
+        if fragment:
+            all_ids[fragment] = all_ids.get(fragment, 0) + 1
+    return dict(selected=selected, renderer=renderer, body=body, ids=ids,
+                selection=selection, title=title or fallback_title, all_ids=all_ids)
+
+
+def runtime_inventory(bodies):
+    repo = Path(__file__).resolve().parent.parent
+    command = ['node', '--import', 'tsx', str(repo / 'scripts/import-heading-inventory.mjs')]
+    try:
+        result = subprocess.run(command, input=json.dumps(bodies), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, cwd=repo, encoding='utf-8',
+                                timeout=120, check=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ValueError('runtime heading parser unavailable: run npm ci with supported Node.js') from error
+    return json.loads(result.stdout)
+
+
+def resolve_fragments(url, document, headings):
+    result = {key: ('ambiguous_fragment' if count > 1 else 'unsupported_target', None)
+              for key, count in document['all_ids'].items()}
+    used = {}
+    for row in headings:
+        anchor = row['anchor']
+        used[anchor] = used.get(anchor, 0) + 1
+    for row in headings:
+        anchor, fragment = row['anchor'], document['ids'].get(row['line'])
+        if not fragment or result[fragment][0] == 'ambiguous_fragment':
+            continue
+        if not anchor:
+            continue
+        if used[anchor] != 1:
+            result[fragment] = ('ambiguous_runtime_anchor', None)
+            continue
+        result[fragment] = ('resolved', dict(anchor=anchor, fragment=fragment,
+                                             heading=row['heading'],
+                                             section_id=f'{slug(url)}#{anchor}'))
+    return result
 
 
 def build(source, dest, base, version):
@@ -353,26 +461,54 @@ def build(source, dest, base, version):
         (root / '.brain/source-html').mkdir(mode=0o700, parents=True)
         (root / '.gitignore').write_bytes(
             b'# Retained input and source paths require intentional review before publishing.\n'
-            b'/.brain/source-html/\n/.brain/import-provenance.json\n')
+            b'/.brain/source-html/\n/.brain/import-provenance.json\n/.brain/import-fragments.json\n')
         receipts = []
         with (root / '.brain/manifest.yaml').open('x', encoding='utf8', newline='\n') as out:
             out.write(json.dumps(manifest, indent=2))
+        documents = {}
         for url, path in sorted(pages.items()):
             data = path.read_bytes()
             try:
-                body, title, selection, warnings = convert(data.decode('utf-8-sig'), url, pages, path.stem)
+                documents[url] = prepare(data.decode('utf-8-sig'), url, pages, path.stem, base) | {'raw': data}
             except (ValueError, RecursionError) as error:
                 raise ValueError(f'{url}: {error}') from error
+        first = runtime_inventory([document['body'] for document in documents.values()])
+        fragments = {url: resolve_fragments(url, document, rows)
+                     for (url, document), rows in zip(documents.items(), first, strict=True)}
+        mappings, references = {}, []
+        for url, document in documents.items():
+            renderer = document['renderer']
+            renderer.fragments = fragments
+            renderer.warnings = (['no-semantic-body'] if document['selection'] == 'body-fallback' else [])
+            body, ids = renderer.render(document['selected'], document['selection'] == 'body-fallback')
+            if document['ids'] != ids:
+                raise ValueError('internal error: section lines changed during fragment rewriting')
+            document['final'] = body
+            references.extend(renderer.references)
+        final = runtime_inventory([document['final'] for document in documents.values()])
+        if first != final:
+            raise ValueError('runtime heading anchors changed during fragment rewriting')
+        for url, document in documents.items():
+            data, body = document['raw'], document['final']
+            title, selection = document['title'], document['selection']
+            warnings = list(dict.fromkeys(document['renderer'].warnings))
             identifier = slug(url)
             raw_path = f'.brain/source-html/{identifier}.html'
             note_path = f'Pages/{identifier}.md'
             raw_hash = hashlib.sha256(data).hexdigest()
+            sections = [entry for status, entry in fragments[url].values() if status == 'resolved']
+            section_hash = hashlib.sha256(json.dumps(sections, separators=(',', ':'),
+                                                     ensure_ascii=False).encode('utf-8')).hexdigest()
             metadata = dict(type='page', title=title, slug=identifier,
                             source_url=url, source_version=version, source_sha256=raw_hash)
+            if sections:
+                metadata['source_sections_sha256'] = section_hash
             front = ''.join(f'{k}: {json.dumps(v, ensure_ascii=False)}\n' for k, v in metadata.items())
             output = f'---\n{front}---\n\n{body}\n'.encode('utf-8')
             (root / raw_path).write_bytes(data)
             (root / note_path).write_bytes(output)
+            mappings[note_path] = dict(source_url=url, note_sha256=hashlib.sha256(output).hexdigest(),
+                                       sections=sections)
             receipts.append(dict(source_url=url, source_version=version, raw_path=raw_path,
                                  raw_sha256=raw_hash, note_path=note_path,
                                  note_sha256=hashlib.sha256(output).hexdigest(),
@@ -385,6 +521,9 @@ def build(source, dest, base, version):
                        documents=receipts)
         (root / '.brain/import-provenance.json').write_bytes(
             (json.dumps(receipt, indent=2, ensure_ascii=False) + '\n').encode('utf-8'))
+        (root / '.brain/import-fragments.json').write_bytes(
+            (json.dumps(dict(schema=1, documents=mappings, references=references), indent=2,
+                        ensure_ascii=False) + '\n').encode('utf-8'))
         root.rename(dest)
         for document in receipts:
             for warning in document['warnings']:

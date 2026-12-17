@@ -129,7 +129,8 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       if (!hits.length) hits = searchSectionsInMemory(model, query, limit);
       const out = hits.map((h) => {
         const breadcrumb = ancestry(model, h.noteId).map((a) => a.title);
-        return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}) };
+        const sourceUrl = model.sectionSources?.get(h.id);
+        return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}), ...(sourceUrl ? { sourceUrl } : {}) };
       });
       return out;
     }),
@@ -181,8 +182,10 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       const chunks = chunkBody(n.id, n.body);
       if (anchor) {
         const c = chunks.find((x) => x.anchor === anchor);
+        const sourceUrl = c && model.sectionSources?.get(c.id);
         return c
-          ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body, okf: okfMetadata(n) })
+          ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body,
+              ...(sourceUrl ? { sourceUrl } : {}), okf: okfMetadata(n) })
           : failure('ANCHOR_NOT_FOUND', 'anchor not found', { id, anchors: chunks.map((x) => x.anchor).filter(Boolean).slice(0, 50) });
       }
       const sections = chunks

@@ -37,6 +37,7 @@ export interface VaultModel {
   byId: Map<string, Note>;
   byPath: Map<string, Note>;
   backlinks: Map<string, string[]>;
+  sectionSources?: Map<string, string>; // verified original HTML deep links by section ID
 }
 
 export interface SearchHit {

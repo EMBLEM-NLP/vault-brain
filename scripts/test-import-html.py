@@ -39,7 +39,10 @@ class ImportTest(unittest.TestCase):
             start = next(v for v in notes.values() if 'title: "Start"' in v)
             self.assertIn(f'[[Pages/{target}|Raw]]', start)
             self.assertIn(f'[[Pages/{target}|Encoded]]', start)
-            self.assertIn(f'[[Pages/{setup}#alignment|Setup guide]]', start)
+            self.assertIn(f'[[Pages/{setup}|Setup guide]]', start)
+            receipt = json.loads((dest / '.brain/import-fragments.json').read_text())
+            self.assertTrue(any(row['status'] == 'missing_fragment' and row['original_url'].endswith('/setup/#alignment')
+                                for row in receipt['references']))
             self.assertEqual(start.count('[[Pages/'), 3)
             self.assertIn('Not the same path', start)
             self.assertIn('Ambiguous index', start)
@@ -116,7 +119,7 @@ class ImportTest(unittest.TestCase):
             self.assertIn('[External reference](https://example.net/fixture?guide=1&chapter=2#values)', guide)
             for unwanted in ('noise', 'javascript:', 'data:text', 'user@example.net', 'example.net:no'):
                 self.assertNotIn(unwanted, guide)
-            self.assertIn('[[Pages/' + Path(fields_document['note_path']).stem + '#choice-01|Field reference]]', guide)
+            self.assertIn('[[Pages/' + Path(fields_document['note_path']).stem + '#single-select|Field reference]]', guide)
             self.assertIn('Table requires review; see the original table at <https://example.org/manual/fields.html>', fields)
             self.assertNotIn('| Internal | Alpha |', fields)
 
@@ -138,6 +141,81 @@ class ImportTest(unittest.TestCase):
                         build(src, root / 'snapshot', 'https://example.org/docs/', '1')
                     self.assertFalse((root / 'snapshot').exists())
 
+    def test_fragment_provenance_round_trip_and_stale_rejection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'source'
+            source.mkdir()
+            (source / 'Guide.html').write_text(
+                '<h2>Guide</h2><p><a href="Field%20types.html#choice">Cross page</a>'
+                ' <a href="Field%20types.html#missing">Missing</a>'
+                ' <a href="Field%20types.html#duplicate">Duplicate</a>'
+                ' <a href="Field%20types.html#caf%C3%A9%2Btools">Encoded</a>.</p>',
+                encoding='utf8')
+            (source / 'Field types.html').write_text(
+                '<h2 id="choice">Pick one</h2><p>primaryquartz <a href="#second">Same page</a></p>'
+                '<h2 id="second">Pick one</h2><p>secondaryquartz</p>'
+                '<h2 id="café+tools">Special</h2><p>unicodequartz</p>'
+                '<div id="duplicate">DIV</div><h2 id="duplicate">Duplicate</h2>',
+                encoding='utf8')
+            snapshot = root / 'snapshot'
+            build(source, snapshot, 'https://example.org/docs/', '1')
+            self.assertIn('/.brain/import-fragments.json', (snapshot / '.gitignore').read_text())
+            receipt = json.loads((snapshot / '.brain/import-fragments.json').read_text())
+            self.assertEqual(sorted(row['status'] for row in receipt['references']),
+                             ['ambiguous_fragment', 'missing_fragment', 'resolved', 'resolved', 'resolved'])
+            subprocess.run([
+                'node', '--import', 'tsx', '--input-type=module', '-e',
+                """import assert from 'node:assert/strict'
+                import path from 'node:path'
+                import fs from 'node:fs/promises'
+                import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+                import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js'
+                import {loadVault} from './src/vault.ts'
+                import {buildServer} from './src/mcp/server.ts'
+                import {createSchema, indexVault} from './src/db.ts'
+                import Database from 'better-sqlite3'
+                const root = process.argv[1]
+                const pageUrl = 'https://example.org/docs/Field%20types.html'
+                const model = await loadVault(root)
+                const field = model.notes.find(n => n.frontmatter.source_url === pageUrl)
+                const guide = model.notes.find(n => n.frontmatter.source_url.endsWith('/Guide.html'))
+                assert.deepEqual(guide.outlinks, [field.path])
+                assert.ok(guide.body.includes('#pick-one|Cross page'))
+                assert.ok(field.body.includes('#pick-one-2|Same page'))
+                const db = new Database(':memory:')
+                createSchema(db)
+                indexVault(model, db)
+                for (const index of [undefined, db]) {
+                  const server = buildServer(model, index)
+                  const [clientPipe, serverPipe] = InMemoryTransport.createLinkedPair()
+                  const client = new Client({name:'fragment-fixture',version:'1'})
+                  await server.connect(serverPipe)
+                  await client.connect(clientPipe)
+                  const call = (name,args) => client.callTool({name,arguments:args})
+                  for (const [query, fragment] of [['primaryquartz','choice'],['secondaryquartz','second'],['unicodequartz','caf%C3%A9%2Btools']]) {
+                    const result = await call('search_sections',{query})
+                    const [hit] = JSON.parse(result.content[0].text)
+                    const note = await call('get_note',{id:hit.id})
+                    assert.equal(hit.sourceUrl,pageUrl+'#'+fragment)
+                    assert.equal(JSON.parse(note.content[0].text).sourceUrl,hit.sourceUrl)
+                  }
+                  const error = await call('get_note',{id:field.id+'#absent'})
+                  assert.equal(JSON.parse(error.content[0].text).code,'ANCHOR_NOT_FOUND')
+                  await client.close()
+                  await server.close()
+                }
+                db.close()
+                const receipt = path.join(root,'.brain/import-fragments.json')
+                const original = await fs.readFile(receipt,'utf8')
+                await fs.writeFile(receipt,original.replace('"fragment": "choice"','"fragment": "invented"'))
+                assert.equal((await loadVault(root)).sectionSources.size,0)
+                await fs.writeFile(receipt,original)
+                await fs.appendFile(path.join(root,field.file),'\\nEdited note.\\n')
+                assert.equal((await loadVault(root)).sectionSources.size,0)
+                """, str(snapshot)
+            ], check=True)
+
     def test_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -149,7 +227,7 @@ class ImportTest(unittest.TestCase):
             overview.write_text('<h1>Output</h1><h2>Align</h2><p>Grid</p>'
                                 '<a href="../beam%20width/#width">Details</a>'
                                 '<script>ignored</script>', encoding='utf8')
-            other.write_text('<h1>Output</h1><h2>Width</h2><p>Measure</p>', encoding='utf8')
+            other.write_text('<h1>Output</h1><h2 id="width">Width</h2><p>Measure</p>', encoding='utf8')
 
             def snapshot(name):
                 build(src, root / name, 'https://example.org/docs/', '1.2')
