@@ -12,8 +12,9 @@ import { buildServer } from '../src/mcp/server.js';
 const SAMPLE_VAULT = path.join(fileURLToPath(import.meta.url), '../../examples/sample-vault');
 
 /** Spin up the real MCP server over an in-memory transport and connect a client. */
-async function connect() {
+async function connect(prepare?: (model: Awaited<ReturnType<typeof loadVault>>) => void) {
   const model = await loadVault(SAMPLE_VAULT);
+  prepare?.(model);
   const db = new Database(':memory:');
   createSchema(db);
   indexVault(model, db);
@@ -154,5 +155,40 @@ test('MCP: unavailable index does not masquerade as no matches', async () => {
     }
   } finally {
     await client.close();
+  }
+});
+
+test('MCP: exact flags outrank lexical lookalikes and carry honest citations', async () => {
+  const { client, db } = await connect((model) => {
+    const base = model.notes[0];
+    const add = (id: string, body: string, sourceUrl: string) => {
+      const note = {
+        ...base, id, path: id, type: 'reference', title: id, summary: id, body,
+        frontmatter: { source_url: sourceUrl },
+      };
+      model.notes.push(note);
+      model.byId.set(id, note);
+    };
+    add('lookalike', '## Single select option id\nUse --example-single-select-option-id and --single-select-option-id-extra.', 'https://example.org/decoy');
+    add('command', '## Options\nUse --single-select-option-id once.', 'https://example.org/command#unverified');
+    add('verified', '## Options\nUse --allow-escape-sequences once.', 'https://example.org/verified');
+    model.sectionSources = new Map([['verified#options', 'https://example.org/verified#actual-heading']]);
+  });
+  try {
+    for (const [query, expected, url, scope] of [
+      ['single-select-option-id', 'command', 'https://example.org/command', 'page'],
+      ['--single-select-option-id', 'command', 'https://example.org/command', 'page'],
+      ['allow-escape-sequences', 'verified', 'https://example.org/verified#actual-heading', 'original-fragment'],
+    ]) {
+      const res = await client.callTool({ name: 'search_sections', arguments: { query, k: 1 } });
+      assert.notEqual(res.isError, true);
+      const hits = parse(res as never) as Array<{ noteId: string; sourceUrl: string; citationScope: string }>;
+      assert.equal(hits[0].noteId, expected);
+      assert.equal(hits[0].sourceUrl, url);
+      assert.equal(hits[0].citationScope, scope);
+    }
+  } finally {
+    await client.close();
+    db.close();
   }
 });
