@@ -1,0 +1,29 @@
+name: Read-only HTTP pilot
+on:
+  pull_request:
+    paths:
+      - 'pilot/**'
+      - 'src/**'
+      - 'package*.json'
+      - '.github/workflows/http-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+          cache: npm
+      - run: npm ci
+      - name: Typecheck pilot
+        run: npx --no-install tsc --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --esModuleInterop --skipLibCheck pilot/http-pilot.ts pilot/test-http-pilot.ts
+      - name: Synthetic loopback test
+        run: node --import tsx pilot/test-http-pilot.ts
