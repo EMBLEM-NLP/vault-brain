@@ -1,3 +1,4 @@
+import { importCliManual } from './cli-manual.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -46,19 +47,7 @@ async function ingest([id, url]) {
   await writeFile(join(root, '.raw', id), raw);
   hashes[id] = createHash('sha256').update(raw).digest('hex');
   let body = new TextDecoder().decode(raw);
-  if (id === 'cli') {
-    const article = body.match(/<main\b[^>]*>([\s\S]*?)<h3 id="see-also"/)?.[1];
-    if (!article?.includes('--single-select-option-id'))
-      throw new Error('CLI manual structure changed');
-    body =
-      '# ' +
-      article
-        .replace(/<[^>]*>/g, '')
-        .trim()
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&amp;', '&');
-  }
+  if (id === 'cli') body = importCliManual(body);
   const title = body.match(/^# (.+)/)?.[1];
   if (!title) throw new Error('Missing heading for ' + id);
   body = body.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/g, '').replaceAll('[[', '[ [');
