@@ -170,22 +170,24 @@ test('MCP: exact flags outrank lexical lookalikes and carry honest citations', a
       model.byId.set(id, note);
     };
     add('lookalike', '## Single select option id\nUse --example-single-select-option-id and --single-select-option-id-extra.', 'https://example.org/decoy');
-    add('command', '## --single-select-option-id\nSelect an option using its identifier.', 'https://example.org/command#unverified');
-    add('verified', '## Options\nUse --allow-escape-sequences once.', 'https://example.org/verified');
+    add('command', '## \\-\\-single\\-select\\-option\\-id\nSelect an option using its identifier.', 'https://example.org/command#unverified');
+    add('verified', '## Options\nUse \\-\\-allow\\-escape\\-sequences once.', 'https://example.org/verified');
     model.sectionSources = new Map([['verified#options', 'https://example.org/verified#actual-heading']]);
   });
   try {
     for (const [query, expected, url, scope] of [
       ['single-select-option-id', 'command', 'https://example.org/command', 'page'],
+      ['\\-\\-single\\-select\\-option\\-id', 'command', 'https://example.org/command', 'page'],
       ['--single-select-option-id', 'command', 'https://example.org/command', 'page'],
       ['allow-escape-sequences', 'verified', 'https://example.org/verified#actual-heading', 'original-fragment'],
     ]) {
       const res = await client.callTool({ name: 'search_sections', arguments: { query, k: 1 } });
       assert.notEqual(res.isError, true);
-      const hits = parse(res as never) as Array<{ noteId: string; sourceUrl: string; citationScope: string }>;
+      const hits = parse(res as never) as Array<{ noteId: string; sourceUrl: string; citationScope: string; snippet: string }>;
       assert.equal(hits[0].noteId, expected);
       assert.equal(hits[0].sourceUrl, url);
       assert.equal(hits[0].citationScope, scope);
+      assert.ok(hits[0].snippet.includes('\\-\\-'), 'keep the original Markdown in the excerpt');
     }
   } finally {
     await client.close();

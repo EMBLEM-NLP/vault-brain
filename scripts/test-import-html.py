@@ -68,6 +68,26 @@ class ImportTest(unittest.TestCase):
                           '\n\n  After nesting\n\n- Last item', note)
             self.assertIn('\n## Actual section', note)
 
+    def test_optional_table_row_ends_and_collapsible_block_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'src'
+            source.mkdir()
+            (source / 'manual.html').write_text(
+                '<main><h1>Manual</h1>'
+                '<table><tr><th>Option<th>Meaning<tr><td><code>--safe</code><td>No writes'
+                '<tr><td><code>--check</code><td>Read only</table>'
+                '<details><summary>Install</summary><h2>Setup</h2>'
+                '<pre><code>example setup\n  --safe\n</code></pre>'
+                '<ol><li>First</li><li>Second</li></ol></details></main>', encoding='utf8')
+            snapshot = root / 'snapshot'
+            build(source, snapshot, 'https://example.org/manual/', '1')
+            note = next((snapshot / 'Pages').glob('*.md')).read_text(encoding='utf8')
+            self.assertIn('| Option | Meaning |\n| --- | --- |\n'
+                          '| `--safe` | No writes |\n| `--check` | Read only |', note)
+            self.assertIn('Install\n\n## Setup\n\n~~~\nexample setup\n  --safe\n~~~', note)
+            self.assertIn('1. First\n\n2. Second', note)
+
     def test_documentation_fixture_preserves_structure_and_provenance(self):
         source = Path(__file__).resolve().parent.parent / 'test/fixtures/html-manual'
         with tempfile.TemporaryDirectory() as tmp:

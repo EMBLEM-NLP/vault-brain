@@ -39,7 +39,7 @@ def canonical_url(url):
 
 VOID = set('area base br col embed hr img input link meta param source track wbr'.split())
 NOISE = set('head script style template nav footer form button input select textarea iframe svg noscript'.split())
-BLOCK = set('address article aside blockquote dd div dl dt figure figcaption h1 h2 h3 h4 h5 h6 hr li main ol p pre section table ul'.split())
+BLOCK = set('address article aside blockquote dd details div dl dt figure figcaption h1 h2 h3 h4 h5 h6 hr li main ol p pre section summary table ul'.split())
 
 
 @dataclass
@@ -61,8 +61,15 @@ class Document(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         # Recover the common optional end tags without pretending to be an HTML5 browser.
+        if tag == 'tr':
+            for index in range(len(self.stack) - 1, 0, -1):
+                if self.stack[index].tag == 'table':
+                    break
+                if self.stack[index].tag == 'tr':
+                    del self.stack[index:]
+                    break
         if self.stack[-1].tag in (
-            {'td', 'th'} if tag in ('td', 'th') else {tag} if tag in ('li', 'p', 'tr') else set()
+            {'td', 'th'} if tag in ('td', 'th') else {tag} if tag in ('li', 'p') else set()
         ):
             self.stack.pop()
         node = Element(tag, dict(attrs))

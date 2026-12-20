@@ -111,7 +111,15 @@ export function exactSectionHits(
   query: string,
   includeTypes: string[] = [],
 ): SectionHit[] {
-  const q = query.trim();
+  const visible = (raw: string) => raw.replace(/\\(?=[-_])/g, '');
+  const toSourceOffset = (raw: string, offset: number): number => {
+    for (const escape of raw.matchAll(/\\(?=[-_])/g)) {
+      if (escape.index >= offset) break;
+      offset++;
+    }
+    return offset;
+  };
+  const q = visible(query.trim());
   if (q.length > 128 || !/^(?:--)?[A-Za-z][A-Za-z0-9_-]+$/.test(q)) return [];
   if (!/[-_]|[a-z][A-Z]/.test(q)) return [];
   const needle = q.toLowerCase();
@@ -120,10 +128,10 @@ export function exactSectionHits(
   const hits: SectionHit[] = [];
   for (const note of model.notes) {
     if (exclude.has(note.type) || (include.size && !include.has(note.type))
-      || note.frontmatter.status === 'alias' || !note.body.toLowerCase().includes(needle)) continue;
+      || note.frontmatter.status === 'alias' || !visible(note.body).toLowerCase().includes(needle)) continue;
     for (const chunk of chunkBody(note.id, note.body)) {
       const excerpt = chunk.heading ? `${chunk.heading}\n${chunk.body}` : chunk.body;
-      const value = excerpt.toLowerCase();
+      const value = visible(excerpt).replace(/[A-Z]/g, (char) => char.toLowerCase());
       let i = value.indexOf(needle);
       while (i >= 0 && (
         /[a-z0-9_-]/.test(value.charAt(i + needle.length)) ||
@@ -134,7 +142,10 @@ export function exactSectionHits(
       hits.push({
         id: chunk.id, noteId: note.id, path: note.path, noteTitle: note.title,
         heading: chunk.heading, anchor: chunk.anchor, score: 1,
-        snippet: excerpt.slice(Math.max(0, i - 55), i + needle.length + 100).trim(),
+        snippet: excerpt.slice(
+          toSourceOffset(excerpt, Math.max(0, i - 55)),
+          toSourceOffset(excerpt, i + needle.length + 100),
+        ).trim(),
       });
     }
   }
