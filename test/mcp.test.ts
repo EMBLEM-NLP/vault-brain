@@ -170,7 +170,7 @@ test('MCP: exact flags outrank lexical lookalikes and carry honest citations', a
       model.byId.set(id, note);
     };
     add('lookalike', '## Single select option id\nUse --example-single-select-option-id and --single-select-option-id-extra.', 'https://example.org/decoy');
-    add('command', '## Options\nUse --single-select-option-id once.', 'https://example.org/command#unverified');
+    add('command', '## --single-select-option-id\nSelect an option using its identifier.', 'https://example.org/command#unverified');
     add('verified', '## Options\nUse --allow-escape-sequences once.', 'https://example.org/verified');
     model.sectionSources = new Map([['verified#options', 'https://example.org/verified#actual-heading']]);
   });

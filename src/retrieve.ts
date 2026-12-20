@@ -122,7 +122,8 @@ export function exactSectionHits(
     if (exclude.has(note.type) || (include.size && !include.has(note.type))
       || note.frontmatter.status === 'alias' || !note.body.toLowerCase().includes(needle)) continue;
     for (const chunk of chunkBody(note.id, note.body)) {
-      const value = chunk.body.toLowerCase();
+      const excerpt = chunk.heading ? `${chunk.heading}\n${chunk.body}` : chunk.body;
+      const value = excerpt.toLowerCase();
       let i = value.indexOf(needle);
       while (i >= 0 && (
         /[a-z0-9_-]/.test(value.charAt(i + needle.length)) ||
@@ -133,7 +134,7 @@ export function exactSectionHits(
       hits.push({
         id: chunk.id, noteId: note.id, path: note.path, noteTitle: note.title,
         heading: chunk.heading, anchor: chunk.anchor, score: 1,
-        snippet: chunk.body.slice(Math.max(0, i - 55), i + needle.length + 100).trim(),
+        snippet: excerpt.slice(Math.max(0, i - 55), i + needle.length + 100).trim(),
       });
     }
   }
