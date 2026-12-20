@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import type { Note, SearchHit, SectionHit, VaultModel } from '../types.js';
-import { focusedSnippet, search, searchSectionsInMemory } from '../retrieve.js';
+import { exactSectionHits, focusedSnippet, prioritizeExactSections, search, searchSectionsInMemory } from '../retrieve.js';
 import { searchFts, searchSections } from '../db.js';
 import { chunkBody } from '../chunk.js';
 import { ancestry, backlinks, neighbours, related, relations } from '../graph.js';
@@ -127,9 +127,23 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       const exclude = model.manifest.retrieval?.exclude_types ?? [];
       let hits: SectionHit[] = db ? searchSections(db, query, limit, exclude) : [];
       if (!hits.length) hits = searchSectionsInMemory(model, query, limit);
-      const out = hits.map((h) => {
+      const out = prioritizeExactSections(exactSectionHits(model, query), hits, limit).map((h) => {
         const breadcrumb = ancestry(model, h.noteId).map((a) => a.title);
-        return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}) };
+        const fragment = model.sectionSources?.get(h.id);
+        const rawSource = model.byId.get(h.noteId)?.frontmatter.source_url;
+        let page: string | undefined;
+        if (typeof rawSource === 'string') {
+          try {
+            const url = new URL(rawSource);
+            if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+              url.hash = '';
+              page = url.href;
+            }
+          } catch { /* malformed metadata is not a citation */ }
+        }
+        const sourceUrl = fragment ?? page;
+        const citationScope = fragment ? 'original-fragment' : page ? 'page' : 'internal-note';
+        return { ...h, ...(breadcrumb.length ? { breadcrumb } : {}), ...(sourceUrl ? { sourceUrl } : {}), citationScope };
       });
       return out;
     }),
@@ -181,8 +195,10 @@ export function buildServer(model: VaultModel, db?: Database.Database): McpServe
       const chunks = chunkBody(n.id, n.body);
       if (anchor) {
         const c = chunks.find((x) => x.anchor === anchor);
+        const sourceUrl = c && model.sectionSources?.get(c.id);
         return c
-          ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body, okf: okfMetadata(n) })
+          ? text({ id: c.id, noteId: n.id, path: n.path, heading: c.heading, body: c.body,
+              ...(sourceUrl ? { sourceUrl } : {}), okf: okfMetadata(n) })
           : failure('ANCHOR_NOT_FOUND', 'anchor not found', { id, anchors: chunks.map((x) => x.anchor).filter(Boolean).slice(0, 50) });
       }
       const sections = chunks

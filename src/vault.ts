@@ -3,6 +3,7 @@ import path from 'node:path';
 import matter from 'gray-matter';
 import { loadManifest } from './manifest.js';
 import { readOkfBundle } from './okf.js';
+import { importedSectionSources, loadFragmentReceipt } from './imported-sections.js';
 import {
   parseWikilinks,
   parseCommonMarkLinks,
@@ -77,6 +78,8 @@ export async function loadVault(root: string): Promise<VaultModel> {
   await walk(root, root, files);
 
   const notes: Note[] = [];
+  const fragments = await loadFragmentReceipt(root);
+  const sectionSources = new Map<string, string>();
   for (const file of files) {
     const raw = await fs.readFile(path.join(root, file), 'utf8');
     let data: Record<string, unknown> = {};
@@ -91,7 +94,7 @@ export async function loadVault(root: string): Promise<VaultModel> {
     const notePath = file.replace(/\.md$/, '');
     const id = String(data[manifest.links.id_field] ?? notePath);
     const summaryField = manifest.retrieval?.summary_field ?? 'summary';
-    notes.push({
+    const note: Note = {
       id,
       path: notePath,
       file,
@@ -104,7 +107,11 @@ export async function loadVault(root: string): Promise<VaultModel> {
       body,
       outlinks: [],
       relations: [],
-    });
+    };
+    notes.push(note);
+    for (const [section, sourceUrl] of importedSectionSources(note, raw, fragments?.[file]) ?? []) {
+      sectionSources.set(section, sourceUrl);
+    }
   }
 
   const byPath = new Map(notes.map((n) => [n.path, n]));
@@ -152,5 +159,5 @@ export async function loadVault(root: string): Promise<VaultModel> {
     }
   }
 
-  return { root, manifest, notes, byId, byPath, backlinks };
+  return { root, manifest, notes, byId, byPath, backlinks, sectionSources };
 }

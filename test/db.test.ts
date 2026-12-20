@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { createSchema, indexVault, searchFts, searchSections } from '../src/db.js';
@@ -148,4 +150,31 @@ test('searchFts honors exclude_types', async () => {
     'moc-typed note present when nothing excluded',
   );
   db.close();
+});
+
+test('reindexes unchanged source when its derived section rows predate the parser fix', async () => {
+  const db = freshDb();
+  try {
+    const vault = await loadVault(SAMPLE_VAULT);
+    const note = vault.notes[0];
+    assert.ok(note);
+    indexVault(vault, db);
+    // The old index fingerprint used only mtime and size, with no parser version.
+    const stat = statSync(path.join(vault.root, note.file));
+    const previousHash = createHash('sha1').update(`${stat.mtimeMs}:${stat.size}`).digest('hex');
+    db.prepare('UPDATE notes SET file_hash = ? WHERE id = ?').run(previousHash, note.id);
+    const bogus = `${note.id}#phantom-code-heading`;
+    db.prepare('INSERT INTO chunks (id, note_id, heading, anchor, level, ord, body) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      bogus, note.id, 'phantom code heading', 'phantom-code-heading', 2, 99, 'stale body',
+    );
+    db.prepare('INSERT INTO chunks_fts (id, note_id, heading, body) VALUES (?, ?, ?, ?)').run(
+      bogus, note.id, 'phantom code heading', 'stale body',
+    );
+    assert.equal(indexVault(vault, db).updated, 1);
+    assert.equal(db.prepare('SELECT id FROM chunks WHERE id = ?').get(bogus), undefined);
+    assert.equal(db.prepare('SELECT id FROM chunks_fts WHERE id = ?').get(bogus), undefined);
+    assert.equal(indexVault(vault, db).updated, 0, 'new-format rows remain incremental');
+  } finally {
+    db.close();
+  }
 });

@@ -105,6 +105,67 @@ export function search(
   return hits.sort((a, b) => b.score - a.score).slice(0, k);
 }
 
+/** Match command flags and code identifiers as tokens, not loose word fragments. */
+export function exactSectionHits(
+  model: VaultModel,
+  query: string,
+  includeTypes: string[] = [],
+): SectionHit[] {
+  const visible = (raw: string) => raw.replace(/\\(?=[-_])/g, '');
+  const toSourceOffset = (raw: string, offset: number): number => {
+    for (const escape of raw.matchAll(/\\(?=[-_])/g)) {
+      if (escape.index >= offset) break;
+      offset++;
+    }
+    return offset;
+  };
+  const q = visible(query.trim());
+  if (q.length > 128 || !/^(?:--)?[A-Za-z][A-Za-z0-9_-]+$/.test(q)) return [];
+  if (!/[-_]|[a-z][A-Z]/.test(q)) return [];
+  const needle = q.toLowerCase();
+  const exclude = new Set(model.manifest.retrieval?.exclude_types ?? []);
+  const include = new Set(includeTypes);
+  const hits: SectionHit[] = [];
+  for (const note of model.notes) {
+    if (exclude.has(note.type) || (include.size && !include.has(note.type))
+      || note.frontmatter.status === 'alias' || !visible(note.body).toLowerCase().includes(needle)) continue;
+    for (const chunk of chunkBody(note.id, note.body)) {
+      const excerpt = chunk.heading ? `${chunk.heading}\n${chunk.body}` : chunk.body;
+      const value = visible(excerpt).replace(/[A-Z]/g, (char) => char.toLowerCase());
+      let i = value.indexOf(needle);
+      while (i >= 0 && (
+        /[a-z0-9_-]/.test(value.charAt(i + needle.length)) ||
+        (/[a-z0-9_-]/.test(value.charAt(i - 1)) &&
+          !(value.slice(i - 2, i) === '--' && !/[a-z0-9_-]/.test(value.charAt(i - 3))))
+      )) i = value.indexOf(needle, i + 1);
+      if (i < 0) continue;
+      hits.push({
+        id: chunk.id, noteId: note.id, path: note.path, noteTitle: note.title,
+        heading: chunk.heading, anchor: chunk.anchor, score: 1,
+        snippet: excerpt.slice(
+          toSourceOffset(excerpt, Math.max(0, i - 55)),
+          toSourceOffset(excerpt, i + needle.length + 100),
+        ).trim(),
+      });
+    }
+  }
+  return hits;
+}
+
+/** Keep literal hits ahead of lexical results without returning a section twice. */
+export function prioritizeExactSections(
+  exact: SectionHit[],
+  lexical: SectionHit[],
+  k: number,
+): SectionHit[] {
+  const seen = new Set<string>();
+  return [...exact, ...lexical].filter((hit) => {
+    if (seen.has(hit.id)) return false;
+    seen.add(hit.id);
+    return true;
+  }).slice(0, k);
+}
+
 /**
  * In-memory section-level search (heading chunks). Fallback for when no SQLite
  * index exists; mirrors db.searchSections so the MCP/CLI behave the same offline.
