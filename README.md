@@ -2,11 +2,26 @@
 
 Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. An AI assistant can use the returned notes and heading sections as sources for its answers. Each vault supplies its own content and `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
 
-**Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
+**Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Project #8 — Runtime Engineering](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
+
+## Capability and evidence status
+
+The default branch contains a local CLI and read-only stdio Model Context Protocol (MCP) server. The four CLI commands and ten MCP tools below are the implemented interfaces. A separate published SDK/API, multi-vault service catalog, remotely authorized runtime, and cross-client acceptance have not been established.
+
+| Surface | Evidence and limits |
+| --- | --- |
+| Local stdio MCP | One explicitly selected local vault per process; ten read-only tools. `list_vaults` is a local identity probe, not cross-vault routing. |
+| Cloudflare Code Mode | [Draft PR #72 — Compare pinned TL;DW Vault Brain retrieval with actual local Code Mode](https://github.com/EMBLEM-NLP/vault-brain/pull/72), [candidate commit 07c0aba](https://github.com/EMBLEM-NLP/vault-brain/commit/07c0abab976a9f7b0008e19fca9d2a180a8e6f18), contains actual local Worker Loader/stdio comparisons on the same seven-file public synthetic fixture. Both source revisions tested all ten read schemas and their successful payloads, plus two typed failures; unknown/write/out-of-scope requests were denied, egress was blocked, quota enforced, fixture hashes unchanged. One discovery and three execution batches forwarded twelve underlying read calls. This is candidate fixture evidence, not a deployed adapter, hosted-client proof, exhaustive argument coverage, or a general token/latency claim. |
+| Streamable HTTP | [Draft PR #65 — Pilot authenticated read-only Streamable HTTP transport](https://github.com/EMBLEM-NLP/vault-brain/pull/65) is an experimental local loopback candidate with synthetic tests; no remote deployment or production authorization is established. |
+| Codex, Claude Code, ChatGPT and Dot | The local setup examples below are not evidence of actual registration, invocation or independent live acceptance. Managed Codex Cloud and other remote clients require their own verified configuration and receipts. |
+
+Multi-vault routing, authorized discovery and shared versioned contracts remain tracked by [Issue #22 — Evaluate multi-vault routing and Code Mode](https://github.com/EMBLEM-NLP/vault-brain/issues/22), [Issue #24 — Compare direct MCP calls with Cloudflare Code Mode](https://github.com/EMBLEM-NLP/vault-brain/issues/24), and [Issue #26 — Define versioned SDK, CLI and MCP contracts](https://github.com/EMBLEM-NLP/vault-brain/issues/26).
+
+**Security boundary:** read-only is not authorization. The local runtime assumes an operator-selected, trusted corpus. `list_vaults` includes a local filesystem root and `get_note` includes source frontmatter. Keep private or untrusted remote exposure disabled until loader confinement, opaque authorized vault identities, per-note retrieval/graph/facet scope, sanitized bounded outputs and independently verified authentication/denials are established. Do not accept arbitrary client filesystem roots, execute note content or bypass the write-back gate. Tool discovery and annotations alone are not authorization.
 
 ## Quick start
 
-Use a current **Node.js 22 LTS** patch release (22.22.1 or later for the currently locked development dependencies), npm, Python 3 and a C/C++ toolchain for the native SQLite dependency when a prebuilt binary is unavailable.
+Use a current **Node.js 22 LTS** patch release (22.22.1 or later for the currently locked development dependencies), npm, Python 3 and a C/C++ toolchain for the native SQLite dependency when a prebuilt binary is unavailable. Node 22 is the tested checkout/continuous integration (CI) target; the package engine declaration is not a verified compatibility matrix. Use matching native SQLite binaries for the selected Node version.
 
 ```sh
 git clone https://github.com/EMBLEM-NLP/vault-brain.git
@@ -124,6 +139,10 @@ Point a separate MCP configuration at that vault if you want to serve both. Don'
 | Runtime    | `index`, `query`, `serve`, `eval`. `list_vaults` identifies the one vault served by the current process. |
 | Storage    | Incremental index at `<vault>/.brain/vault-brain.sqlite`. Markdown files remain the source of truth.     |
 
+### Offline manual ingestion and exact citations
+
+[Merged PR #70 — Preserve imported manual structure and cite exact retrieval results](https://github.com/EMBLEM-NLP/vault-brain/pull/70) integrated the offline HTML manual snapshot pipeline and exact identifier/heading retrieval. The importer preserves supported headings, code, tables and procedures, and warns rather than guessing unsupported structures. `search_sections` returns a stable internal heading ID and a `citationScope` (`original-fragment`, `page` or `internal-note`), with optional `sourceUrl`. Pass the exact ID to `get_note`; verified snapshot fragment provenance requires the associated mapping and matching hashes. These local hashes detect drift, not original-source authenticity. See [offline HTML manual snapshots](docs/html-manual-import.md). Do not publish private source files or derived notes without authorization.
+
 ### Graph links
 
 Set `links.style` in the vault manifest to `wikilink` for `[[Keywords/Store]]`
@@ -172,8 +191,7 @@ Use `index` or `eval --db` to build a SQLite index.
 
 The [release gate](docs/okf-consumer-gate.md) checks the installed package
 with a synthetic baseline and the [TL;DW.md fixture](examples/tldw-okf/README.md).
-OKF support covers read-only consumption. Computation and attestation code
-remains source material for retrieval.
+OKF support covers the tested read-only consumer profile, not a general producer, executor, attester or trust-verification service. Computation and attestation code remains source material for retrieval.
 
 ## Developer-alpha gates
 
@@ -183,7 +201,6 @@ Track the gates under [issue #9](https://github.com/EMBLEM-NLP/vault-brain/issue
 [OKF interoperability](https://github.com/EMBLEM-NLP/vault-brain/issues/7), and
 [write-back](https://github.com/EMBLEM-NLP/vault-brain/issues/8).
 Keep MCP note writes disabled until the
-[write-back expansion gate](docs/writeback-gate.md) passes. Hybrid retrieval and
-multi-vault serving are future work.
+[write-back expansion gate](docs/writeback-gate.md) passes. Hybrid retrieval and multi-vault serving are future work. The [historical runtime audit](docs/runtime-audit.md) describes an older baseline; its pre-OKF and pre-CommonMark limitations are not the current capability register.
 
 See [LICENSE](LICENSE) for usage and redistribution terms.

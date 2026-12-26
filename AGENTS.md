@@ -1,6 +1,6 @@
 # Agent instructions — vault-brain
 
-This repo is an MCP **knowledge server** over one or more Obsidian vaults. When a
+This repo is an MCP **knowledge server** over one explicitly selected Obsidian/Markdown vault per server process. A future multi-vault router is not part of the current runtime. When a
 `vault-brain` server is connected, agents MUST follow this tool-call priority:
 
 | Priority | Action |

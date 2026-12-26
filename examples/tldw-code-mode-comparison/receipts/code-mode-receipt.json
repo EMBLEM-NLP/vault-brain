@@ -1,0 +1,196 @@
+{
+  "classification": "ACTUAL_LOCAL_CODE_MODE_WORKER_AND_REAL_SYNTHETIC_STDIO",
+  "source": "bf4ceb05031df5a68adbbb7b74a953c765032515",
+  "fixtureTree": "f24896ad2a623feb470dcfa28a634057da95f99b",
+  "specRevision": "527e81aff55992be21507e97004286789126f88c",
+  "observedAt": "2026-12-26T02:28:10.217Z",
+  "node": "v24.24.0",
+  "codeModeVersion": "0.5.7",
+  "mcpSDK": "1.32.2",
+  "outerTools": [
+    "execute",
+    "search"
+  ],
+  "innerMethods": [
+    "get_note",
+    "search_sections"
+  ],
+  "exactPayloadParity": true,
+  "fixtureUnchanged": true,
+  "writeDenied": true,
+  "scopeDenied": true,
+  "egressBlocked": true,
+  "quotaEnforced": true,
+  "privateData": false,
+  "sourceHash": "47ee9092bac1795cccc9cb2fac7dd74fe7b193ef0f69c1e72a0c533b1ce8511d",
+  "summary": {
+    "outerCalls": 2,
+    "nativeCalls": 8,
+    "directArgsBytes": 286,
+    "directResultBytes": 5512,
+    "outerArgsBytes": 1000,
+    "outerResultBytes": 7088,
+    "directNativeElapsedMs": 9.118,
+    "outerElapsedMs": 68.5041540000002,
+    "totalRuntimeMs": 4075.9898150000004,
+    "notes": "One cold local protocol sample; not hosted latency or token savings. All eight full results retained, so no intentional data reduction."
+  },
+  "stages": [
+    {
+      "outer": "search",
+      "argumentsBytes": 94,
+      "resultBytes": 83,
+      "elapsedMs": 26.019473999999718
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 906,
+      "resultBytes": 7005,
+      "elapsedMs": 42.48468000000048
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 199,
+      "resultBytes": 220,
+      "elapsedMs": 13.610751999999593
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 108,
+      "resultBytes": 43,
+      "elapsedMs": 12.613890999999967
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 159,
+      "resultBytes": 117,
+      "elapsedMs": 16.06858199999988
+    }
+  ],
+  "traces": [
+    {
+      "name": "search_sections",
+      "arguments": {
+        "query": "amber checksum",
+        "k": 3
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "[\n  {\n    \"id\": \"guides/TL%3BDW#verify-the-amber-checksum\",\n    \"noteId\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"noteTitle\": \"Transcript export review\",\n    \"heading\": \"Verify the amber checksum\",\n    \"anchor\": \"verify-the-amber-checksum\",\n    \"score\": 15,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\"\n  },\n  {\n    \"id\": \"reference/Output%20Checklist#inspect-the-handoff\",\n    \"noteId\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"noteTitle\": \"Export checklist\",\n    \"heading\": \"Inspect the handoff\",\n    \"anchor\": \"inspect-the-handoff\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\"\n  }\n]"
+          }
+        ]
+      },
+      "elapsedMs": 6.3970259999996415
+    },
+    {
+      "name": "get_note",
+      "arguments": {
+        "id": "guides/TL%3BDW#verify-the-amber-checksum"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"id\": \"guides/TL%3BDW#verify-the-amber-checksum\",\n  \"noteId\": \"guides/TL%3BDW\",\n  \"path\": \"guides/TL;DW\",\n  \"heading\": \"Verify the amber checksum\",\n  \"body\": \"At 00:04, the review panel shows an amber checksum. Compare it with the checksum\\nrecorded in the handoff, then verify that the timestamped transcript and cue list\\nrefer to the same export.[^transcript] Use the [export checklist](/reference/Output%20Checklist.md)\\nand read the [frame evidence](../sources/review-frame.svg).\",\n  \"okf\": {\n    \"trustTier\": \"unverified\",\n    \"status\": \"stable\",\n    \"freshness\": \"unspecified\"\n  }\n}"
+          }
+        ]
+      },
+      "elapsedMs": 2.097280999999384
+    },
+    {
+      "name": "get_note",
+      "arguments": {
+        "id": "guides/TL%3BDW"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"id\": \"guides/TL%3BDW\",\n  \"path\": \"guides/TL;DW\",\n  \"file\": \"guides/TL;DW.md\",\n  \"type\": \"Tutorial\",\n  \"title\": \"Transcript export review\",\n  \"summary\": \"Review a transcript export before sharing it.\",\n  \"aliases\": [],\n  \"tags\": [\n    \"transcript\",\n    \"synthetic\"\n  ],\n  \"frontmatter\": {\n    \"type\": \"Tutorial\",\n    \"title\": \"Transcript export review\",\n    \"description\": \"Review a transcript export before sharing it.\",\n    \"tags\": [\n      \"transcript\",\n      \"synthetic\"\n    ],\n    \"sources\": [\n      {\n        \"id\": \"transcript\",\n        \"resource\": \"../sources/synthetic-transcript.vtt\",\n        \"title\": \"Synthetic source transcript\"\n      },\n      {\n        \"id\": \"plan\",\n        \"resource\": \"../sources/reviewed-plan.json\",\n        \"title\": \"Reviewed cue plan\"\n      }\n    ],\n    \"x-tldw-cue-ids\": [\n      \"intro\",\n      \"verify\",\n      \"compare\"\n    ]\n  },\n  \"body\": \"\\n# TL;DW — Transcript export review\\n\\n## Verify the amber checksum\\n\\nAt 00:04, the review panel shows an amber checksum. Compare it with the checksum\\nrecorded in the handoff, then verify that the timestamped transcript and cue list\\nrefer to the same export.[^transcript] Use the [export checklist](/reference/Output%20Checklist.md)\\nand read the [frame evidence](../sources/review-frame.svg).\\n\\n## Review result\\n\\nAt 00:08, the caption review result requires the cue IDs to remain in timestamp\\norder.[^plan]\\n\\n## Review result\\n\\nAt 00:12, the asset review result requires the frame reference to open from the\\nbundle without a private share link.[^plan]\\n\\n[^transcript]: Synthetic transcript cues.\\n[^plan]: Synthetic reviewed handoff.\\n\",\n  \"outlinks\": [\n    \"reference/Output Checklist\"\n  ],\n  \"relations\": [],\n  \"okf\": {\n    \"trustTier\": \"unverified\",\n    \"status\": \"stable\",\n    \"freshness\": \"unspecified\"\n  },\n  \"sections\": [\n    {\n      \"anchor\": \"verify-the-amber-checksum\",\n      \"heading\": \"Verify the amber checksum\",\n      \"level\": 2\n    },\n    {\n      \"anchor\": \"review-result\",\n      \"heading\": \"Review result\",\n      \"level\": 2\n    },\n    {\n      \"anchor\": \"review-result-2\",\n      \"heading\": \"Review result\",\n      \"level\": 2\n    }\n  ]\n}"
+          }
+        ]
+      },
+      "elapsedMs": 1.4706000000005588
+    },
+    {
+      "name": "get_note",
+      "arguments": {
+        "id": "guides/TL%3BDW#review-result"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"id\": \"guides/TL%3BDW#review-result\",\n  \"noteId\": \"guides/TL%3BDW\",\n  \"path\": \"guides/TL;DW\",\n  \"heading\": \"Review result\",\n  \"body\": \"At 00:08, the caption review result requires the cue IDs to remain in timestamp\\norder.[^plan]\",\n  \"okf\": {\n    \"trustTier\": \"unverified\",\n    \"status\": \"stable\",\n    \"freshness\": \"unspecified\"\n  }\n}"
+          }
+        ]
+      },
+      "elapsedMs": 1.0333900000005087
+    },
+    {
+      "name": "get_note",
+      "arguments": {
+        "id": "guides/TL%3BDW#review-result-2"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"id\": \"guides/TL%3BDW#review-result-2\",\n  \"noteId\": \"guides/TL%3BDW\",\n  \"path\": \"guides/TL;DW\",\n  \"heading\": \"Review result\",\n  \"body\": \"At 00:12, the asset review result requires the frame reference to open from the\\nbundle without a private share link.[^plan]\\n\\n[^transcript]: Synthetic transcript cues.\\n[^plan]: Synthetic reviewed handoff.\",\n  \"okf\": {\n    \"trustTier\": \"unverified\",\n    \"status\": \"stable\",\n    \"freshness\": \"unspecified\"\n  }\n}"
+          }
+        ]
+      },
+      "elapsedMs": 1.142109000000346
+    },
+    {
+      "name": "get_note",
+      "arguments": {
+        "id": "guides/TL%3BDW#nonexistent-heading"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"code\": \"ANCHOR_NOT_FOUND\",\n  \"error\": \"anchor not found\",\n  \"id\": \"guides/TL%3BDW#nonexistent-heading\",\n  \"anchors\": [\n    \"verify-the-amber-checksum\",\n    \"review-result\",\n    \"review-result-2\"\n  ]\n}"
+          }
+        ],
+        "isError": true
+      },
+      "elapsedMs": 1.1366710000002058
+    },
+    {
+      "name": "get_note",
+      "arguments": {
+        "id": "not-a-real-note"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"code\": \"NOTE_NOT_FOUND\",\n  \"error\": \"not found\",\n  \"id\": \"not-a-real-note\",\n  \"hint\": \"Search for the current note ID and retry.\"\n}"
+          }
+        ],
+        "isError": true
+      },
+      "elapsedMs": 0.6698209999995015
+    },
+    {
+      "name": "search_sections",
+      "arguments": {
+        "query": "zzyquvx-never-present",
+        "k": 3
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "[]"
+          }
+        ]
+      },
+      "elapsedMs": 0.8271880000002056
+    }
+  ]
+}
