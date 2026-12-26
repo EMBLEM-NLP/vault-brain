@@ -1,3 +1,7 @@
+import process from 'node:process';
+import {Buffer} from 'node:buffer';
+import console from 'node:console';
+import {URL} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import path from 'node:path';

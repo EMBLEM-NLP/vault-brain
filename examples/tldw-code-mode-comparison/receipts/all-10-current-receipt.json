@@ -1,0 +1,548 @@
+{
+  "classification": "ACTUAL_LOCAL_CODE_MODE_WORKER_ALL_10_SYNTHETIC_READS",
+  "source": "9781764b1e9e53454ccab239929e46f87e8b7000",
+  "fixtureTree": "f24896ad2a623feb470dcfa28a634057da95f99b",
+  "specRevision": "527e81aff55992be21507e97004286789126f88c",
+  "observedAt": "2026-12-26T02:34:15.762Z",
+  "node": "v24.24.0",
+  "codeModeVersion": "0.5.7",
+  "mcpSDK": "1.32.2",
+  "outerTools": [
+    "execute",
+    "search"
+  ],
+  "manifest": [
+    {
+      "name": "backlinks",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "get_note",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_facets",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "list_vaults",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "neighbours",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "related",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "k": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "relations",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "k": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 50
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_sections",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "k": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "search_with_context",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "k": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 20
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ],
+  "exactSchemaParity": true,
+  "exactPayloadParity": true,
+  "payloadParityBeforeRedaction": true,
+  "fixtureUnchanged": true,
+  "filesSha256": {
+    "guides/TL;DW.md": "8b29fd4a3243eb18e0df35bcf7e075dbafbcb862bb3162ea78b21a09f7cb5838",
+    "index.md": "182bca33751fa9e9bda754948c2c43c250da23e48639c0ab7ecb2ce2b1cdc793",
+    "log.md": "82f2e8901ecb7007f8616e26262ef0507539be6a0cb86d0649366554be1ac375",
+    "reference/Output Checklist.md": "ebceef4265dd7292af59dab5c35e84c575e46e72da997d7a6e39f8ce2749066b",
+    "sources/review-frame.svg": "6264bbcb19f4b0c35bee37ed8f9076f7d14849fc31d1c29fc5fbc49d0368f5fd",
+    "sources/reviewed-plan.json": "6758f55f4f0c525e3bd8a5be68ec836ee30de16181d3fa24b7d747a75848512c",
+    "sources/synthetic-transcript.vtt": "c7279a8eda1e81d0c68e2d2fc1c4458de477cec5e7dd91d6485e704bbab72dd5"
+  },
+  "writeDenied": true,
+  "unknownDenied": true,
+  "scopeDenied": true,
+  "egressBlocked": true,
+  "quotaEnforced": true,
+  "privateData": false,
+  "sourceHash": "340ddc0360e9525292a68db89a1ffc6e05b099edf326ae69ba0da3e4f82b41ab",
+  "summary": {
+    "tools": 10,
+    "outerCalls": 4,
+    "nativeCalls": 12,
+    "successfulReads": 10,
+    "expectedErrors": 2,
+    "notes": "Full equality before local root redaction. Single public synthetic fixture only."
+  },
+  "stages": [
+    {
+      "outer": "search",
+      "argumentsBytes": 171,
+      "resultBytes": 4213,
+      "elapsedMs": 31.146260999999868
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 370,
+      "resultBytes": 3984,
+      "elapsedMs": 37.8565009999993
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 385,
+      "resultBytes": 1777,
+      "elapsedMs": 29.439143999999942
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 325,
+      "resultBytes": 1571,
+      "elapsedMs": 24.982531000000563
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 272,
+      "resultBytes": 309,
+      "elapsedMs": 14.070881999999983
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 108,
+      "resultBytes": 43,
+      "elapsedMs": 13.025125000000116
+    },
+    {
+      "outer": "execute",
+      "argumentsBytes": 159,
+      "resultBytes": 117,
+      "elapsedMs": 19.090526999999383
+    }
+  ],
+  "cases": [
+    [
+      "search",
+      {
+        "query": "amber checksum",
+        "k": 3
+      }
+    ],
+    [
+      "search_with_context",
+      {
+        "query": "amber checksum",
+        "k": 3
+      }
+    ],
+    [
+      "search_sections",
+      {
+        "query": "amber checksum",
+        "k": 3
+      }
+    ],
+    [
+      "list_facets",
+      {
+        "field": "type"
+      }
+    ],
+    [
+      "get_note",
+      {
+        "id": "guides/TL%3BDW#verify-the-amber-checksum"
+      }
+    ],
+    [
+      "neighbours",
+      {
+        "id": "guides/TL%3BDW",
+        "depth": 1
+      }
+    ],
+    [
+      "backlinks",
+      {
+        "id": "reference/Output Checklist"
+      }
+    ],
+    [
+      "related",
+      {
+        "id": "guides/TL%3BDW",
+        "k": 3
+      }
+    ],
+    [
+      "relations",
+      {
+        "id": "guides/TL%3BDW"
+      }
+    ],
+    [
+      "list_vaults",
+      {}
+    ],
+    [
+      "get_note",
+      {
+        "id": "guides/TL%3BDW#nonexistent-heading"
+      }
+    ],
+    [
+      "get_note",
+      {
+        "id": "not-a-real-note"
+      }
+    ]
+  ],
+  "direct": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"title\": \"Transcript export review\",\n    \"score\": 5,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\"\n  },\n  {\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"title\": \"Export checklist\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"title\": \"Transcript export review\",\n    \"score\": 5,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\",\n    \"context\": {\n      \"parent\": [],\n      \"sequence\": [],\n      \"crossRefs\": [],\n      \"related\": [],\n      \"backlinks\": [\n        {\n          \"id\": \"reference/Output%20Checklist\",\n          \"path\": \"reference/Output Checklist\",\n          \"type\": \"Checklist\",\n          \"title\": \"Export checklist\",\n          \"summary\": \"Files and evidence required for a transcript handoff.\"\n        }\n      ]\n    }\n  },\n  {\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"title\": \"Export checklist\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\",\n    \"context\": {\n      \"parent\": [],\n      \"sequence\": [],\n      \"crossRefs\": [],\n      \"related\": [],\n      \"backlinks\": [\n        {\n          \"id\": \"guides/TL%3BDW\",\n          \"path\": \"guides/TL;DW\",\n          \"type\": \"Tutorial\",\n          \"title\": \"Transcript export review\",\n          \"summary\": \"Review a transcript export before sharing it.\"\n        }\n      ]\n    }\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW#verify-the-amber-checksum\",\n    \"noteId\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"noteTitle\": \"Transcript export review\",\n    \"heading\": \"Verify the amber checksum\",\n    \"anchor\": \"verify-the-amber-checksum\",\n    \"score\": 15,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\",\n    \"citationScope\": \"internal-note\"\n  },\n  {\n    \"id\": \"reference/Output%20Checklist#inspect-the-handoff\",\n    \"noteId\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"noteTitle\": \"Export checklist\",\n    \"heading\": \"Inspect the handoff\",\n    \"anchor\": \"inspect-the-handoff\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\",\n    \"citationScope\": \"internal-note\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"type\": {\n    \"Tutorial\": 1,\n    \"Checklist\": 1\n  }\n}"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"id\": \"guides/TL%3BDW#verify-the-amber-checksum\",\n  \"noteId\": \"guides/TL%3BDW\",\n  \"path\": \"guides/TL;DW\",\n  \"heading\": \"Verify the amber checksum\",\n  \"body\": \"At 00:04, the review panel shows an amber checksum. Compare it with the checksum\\nrecorded in the handoff, then verify that the timestamped transcript and cue list\\nrefer to the same export.[^transcript] Use the [export checklist](/reference/Output%20Checklist.md)\\nand read the [frame evidence](../sources/review-frame.svg).\",\n  \"okf\": {\n    \"trustTier\": \"unverified\",\n    \"status\": \"stable\",\n    \"freshness\": \"unspecified\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"type\": \"Checklist\",\n    \"title\": \"Export checklist\",\n    \"summary\": \"Files and evidence required for a transcript handoff.\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"type\": \"Tutorial\",\n    \"title\": \"Transcript export review\",\n    \"summary\": \"Review a transcript export before sharing it.\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"kind\": \"resource\",\n    \"direction\": \"in\",\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"type\": \"Checklist\",\n    \"title\": \"Export checklist\",\n    \"summary\": \"Files and evidence required for a transcript handoff.\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"name\": \"Synthetic TL;DW.md export review\",\n    \"root\": \"<PINNED_SYNTHETIC_ROOT>\",\n    \"notes\": 2\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"code\": \"ANCHOR_NOT_FOUND\",\n  \"error\": \"anchor not found\",\n  \"id\": \"guides/TL%3BDW#nonexistent-heading\",\n  \"anchors\": [\n    \"verify-the-amber-checksum\",\n    \"review-result\",\n    \"review-result-2\"\n  ]\n}"
+        }
+      ],
+      "isError": true
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"code\": \"NOTE_NOT_FOUND\",\n  \"error\": \"not found\",\n  \"id\": \"not-a-real-note\",\n  \"hint\": \"Search for the current note ID and retry.\"\n}"
+        }
+      ],
+      "isError": true
+    }
+  ],
+  "worker": [
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"title\": \"Transcript export review\",\n    \"score\": 5,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\"\n  },\n  {\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"title\": \"Export checklist\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"title\": \"Transcript export review\",\n    \"score\": 5,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\",\n    \"context\": {\n      \"parent\": [],\n      \"sequence\": [],\n      \"crossRefs\": [],\n      \"related\": [],\n      \"backlinks\": [\n        {\n          \"id\": \"reference/Output%20Checklist\",\n          \"path\": \"reference/Output Checklist\",\n          \"type\": \"Checklist\",\n          \"title\": \"Export checklist\",\n          \"summary\": \"Files and evidence required for a transcript handoff.\"\n        }\n      ]\n    }\n  },\n  {\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"title\": \"Export checklist\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\",\n    \"context\": {\n      \"parent\": [],\n      \"sequence\": [],\n      \"crossRefs\": [],\n      \"related\": [],\n      \"backlinks\": [\n        {\n          \"id\": \"guides/TL%3BDW\",\n          \"path\": \"guides/TL;DW\",\n          \"type\": \"Tutorial\",\n          \"title\": \"Transcript export review\",\n          \"summary\": \"Review a transcript export before sharing it.\"\n        }\n      ]\n    }\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW#verify-the-amber-checksum\",\n    \"noteId\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"noteTitle\": \"Transcript export review\",\n    \"heading\": \"Verify the amber checksum\",\n    \"anchor\": \"verify-the-amber-checksum\",\n    \"score\": 15,\n    \"snippet\": \"At 00:04, the review panel shows an **amber** **checksum**. Compare it with the **checksum**\",\n    \"citationScope\": \"internal-note\"\n  },\n  {\n    \"id\": \"reference/Output%20Checklist#inspect-the-handoff\",\n    \"noteId\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"noteTitle\": \"Export checklist\",\n    \"heading\": \"Inspect the handoff\",\n    \"anchor\": \"inspect-the-handoff\",\n    \"score\": 3,\n    \"snippet\": \"**checksum** are included. Review the [tutorial](../guides/TL%3BDW.md#verify-the-**amber**-**checksum**).\",\n    \"citationScope\": \"internal-note\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"type\": {\n    \"Tutorial\": 1,\n    \"Checklist\": 1\n  }\n}"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"id\": \"guides/TL%3BDW#verify-the-amber-checksum\",\n  \"noteId\": \"guides/TL%3BDW\",\n  \"path\": \"guides/TL;DW\",\n  \"heading\": \"Verify the amber checksum\",\n  \"body\": \"At 00:04, the review panel shows an amber checksum. Compare it with the checksum\\nrecorded in the handoff, then verify that the timestamped transcript and cue list\\nrefer to the same export.[^transcript] Use the [export checklist](/reference/Output%20Checklist.md)\\nand read the [frame evidence](../sources/review-frame.svg).\",\n  \"okf\": {\n    \"trustTier\": \"unverified\",\n    \"status\": \"stable\",\n    \"freshness\": \"unspecified\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"type\": \"Checklist\",\n    \"title\": \"Export checklist\",\n    \"summary\": \"Files and evidence required for a transcript handoff.\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"id\": \"guides/TL%3BDW\",\n    \"path\": \"guides/TL;DW\",\n    \"type\": \"Tutorial\",\n    \"title\": \"Transcript export review\",\n    \"summary\": \"Review a transcript export before sharing it.\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"kind\": \"resource\",\n    \"direction\": \"in\",\n    \"id\": \"reference/Output%20Checklist\",\n    \"path\": \"reference/Output Checklist\",\n    \"type\": \"Checklist\",\n    \"title\": \"Export checklist\",\n    \"summary\": \"Files and evidence required for a transcript handoff.\"\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "[\n  {\n    \"name\": \"Synthetic TL;DW.md export review\",\n    \"root\": \"<PINNED_SYNTHETIC_ROOT>\",\n    \"notes\": 2\n  }\n]"
+        }
+      ]
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"code\": \"ANCHOR_NOT_FOUND\",\n  \"error\": \"anchor not found\",\n  \"id\": \"guides/TL%3BDW#nonexistent-heading\",\n  \"anchors\": [\n    \"verify-the-amber-checksum\",\n    \"review-result\",\n    \"review-result-2\"\n  ]\n}"
+        }
+      ],
+      "isError": true
+    },
+    {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\n  \"code\": \"NOTE_NOT_FOUND\",\n  \"error\": \"not found\",\n  \"id\": \"not-a-real-note\",\n  \"hint\": \"Search for the current note ID and retry.\"\n}"
+        }
+      ],
+      "isError": true
+    }
+  ]
+}

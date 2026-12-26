@@ -1,3 +1,4 @@
+/* global URL:readonly, Request:readonly, Response:readonly, TextEncoder:readonly, TextDecoder:readonly */
 import {DynamicWorkerExecutor} from '@cloudflare/codemode';
 import {openApiMcpServer} from '@cloudflare/codemode/mcp';
 import {WebStandardStreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
