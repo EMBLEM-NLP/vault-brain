@@ -1,6 +1,6 @@
 # Vault Brain
 
-Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. An AI assistant can use the returned notes and heading sections as sources for its answers. Each vault supplies its own content and `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
+Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. An AI assistant can use the returned notes and heading sections as sources for its answers. Each vault supplies its own content and `.brain/manifest.yaml`. Private vault data is not bundled.
 
 **Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [developer alpha issue](https://github.com/EMBLEM-NLP/vault-brain/issues/9) tracks the alpha gates.
 
@@ -34,7 +34,7 @@ npm run query -- examples/sample-vault "store a preset"
 npm run eval -- examples/sample-vault examples/golden-queries.json --db
 ```
 
-The bundled sample needs no credentials or submodules. Public CI verifies this path without fetching the private manual. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank. The `--db` flag builds and evaluates the SQLite FTS5 index. Without it, evaluation uses the in-memory keyword retriever.
+The bundled sample needs no credentials or submodules. Public CI verifies this path using the bundled sample. To run checks, use `npm run typecheck`, `npm run lint`, and `npm test`. Retrieval evaluation reports recall@k and mean reciprocal rank. The `--db` flag builds and evaluates the SQLite FTS5 index. Without it, evaluation uses the in-memory keyword retriever.
 
 ### Connect an MCP client
 
@@ -119,17 +119,16 @@ npm run eval -- examples/sample-vault examples/golden-sections.json --sections
 npm run eval -- examples/sample-vault examples/golden-sections.json --db --sections
 ```
 
-### Use the private grandMA2 vault
+### Use an authorized Markdown vault
 
-The sample and the private manual are separate. Only if your GitHub account already has access, initialize the pinned manual submodule and index it:
+To index your own Markdown vault, provide its local path. Use the [vault manifest contract](docs/vault-contract.md) for manifest-backed vaults.
 
 ```sh
-git submodule update --init -- vendor/grandma2-manual-vault
-npm run index -- vendor/grandma2-manual-vault
-npm run eval -- vendor/grandma2-manual-vault examples/golden-queries.vendor.json --db
+VAULT_DIR="/path/to/your-vault"
+npm run index -- "$VAULT_DIR"
 ```
 
-Point a separate MCP configuration at that vault if you want to serve both. Don't commit a generated index or private content. A passing sample test does not prove the private vault was loaded.
+Point a separate MCP configuration at that vault to serve it alongside the bundled sample. Keep generated indexes and private content out of version control.
 
 ## What's available
 
