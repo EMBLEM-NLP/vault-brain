@@ -2,7 +2,24 @@
 
 Vault Brain is a local knowledge engine for Markdown vaults. It exposes search, note retrieval and graph navigation over MCP, with a CLI for indexing and evaluating retrieval. An AI assistant can use the returned notes and heading sections as sources for its answers. Each vault supplies its own content and `.brain/manifest.yaml`. The grandMA2 manual vault is the first consumer. This is not a grandMA2 console controller.
 
-**Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [Runtime Engineering board](https://github.com/orgs/EMBLEM-NLP/projects/8) tracks the alpha gates.
+**Status:** Developer alpha, version 0.2.0. The package is not published to npm. Each server process serves **one vault**; run separate processes for separate vaults. The [developer alpha issue](https://github.com/EMBLEM-NLP/vault-brain/issues/9) tracks the alpha gates.
+
+<!-- verified-ecosystem-status:start -->
+## Verified status
+
+Evidence observed 2026-12-28.
+
+| Capability | State | Evidence |
+| --- | --- | --- |
+| Developer alpha 0.2.0 | Verified offline or locally | Source installation and bundled sample checks passed. The runtime serves one vault per process. [source](https://github.com/EMBLEM-NLP/vault-brain/blob/9781764b1e9e53454ccab239929e46f87e8b7000/README.md) · [test](https://github.com/EMBLEM-NLP/vault-brain/actions/runs/50668084477) |
+| Shared multi-vault routing | In development | The routing work requires explicit vault identity, pinned citations and cross-vault denial. [tracking](https://github.com/EMBLEM-NLP/vault-brain/issues/23) |
+| OKF v0.3 read-only consumer | Verified offline or locally | The installed-package consumer gate passed for the pinned public and synthetic fixtures. [source](https://github.com/EMBLEM-NLP/vault-brain/commit/68611dab1738c393e5eb14b5bbd9f5fb0163c681) · [test](https://github.com/EMBLEM-NLP/vault-brain/actions/runs/49721163317) |
+| Hosted read-only access | Blocked | The transport pilot awaits authorized staging and verified reads from each client. [tracking](https://github.com/EMBLEM-NLP/vault-brain/pull/65) |
+
+### Public ecosystem
+
+- GitHub Projects MCP. The pinned source contract declares 61 GitHub Projects tools and their input schemas. [Source](https://github.com/EMBLEM-NLP/gh-projects-mcp/blob/de67b82a881043a00cab93cd41957ba8cd982c44/contracts/tools.json)
+<!-- verified-ecosystem-status:end -->
 
 ## Quick start
 

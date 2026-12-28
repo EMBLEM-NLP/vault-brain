@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "repository": "EMBLEM-NLP/vault-brain",
+  "observedOn": "2026-12-28",
+  "entries": [
+    {
+      "id": "developer-alpha",
+      "label": "Developer alpha 0.2.0",
+      "state": "verified_local",
+      "summary": "Source installation and bundled sample checks passed. The runtime serves one vault per process.",
+      "revision": "9781764b1e9e53454ccab239929e46f87e8b7000",
+      "evidence": [
+        {
+          "role": "source",
+          "url": "https://github.com/EMBLEM-NLP/vault-brain/blob/9781764b1e9e53454ccab239929e46f87e8b7000/README.md",
+          "revision": "9781764b1e9e53454ccab239929e46f87e8b7000"
+        },
+        {
+          "role": "test",
+          "url": "https://github.com/EMBLEM-NLP/vault-brain/actions/runs/50668084477",
+          "revision": "9781764b1e9e53454ccab239929e46f87e8b7000"
+        }
+      ]
+    },
+    {
+      "id": "okf-consumer",
+      "label": "OKF v0.3 read-only consumer",
+      "state": "verified_local",
+      "summary": "The installed-package consumer gate passed for the pinned public and synthetic fixtures.",
+      "revision": "68611dab1738c393e5eb14b5bbd9f5fb0163c681",
+      "evidence": [
+        {
+          "role": "source",
+          "url": "https://github.com/EMBLEM-NLP/vault-brain/commit/68611dab1738c393e5eb14b5bbd9f5fb0163c681",
+          "revision": "68611dab1738c393e5eb14b5bbd9f5fb0163c681"
+        },
+        {
+          "role": "test",
+          "url": "https://github.com/EMBLEM-NLP/vault-brain/actions/runs/49721163317",
+          "revision": "68611dab1738c393e5eb14b5bbd9f5fb0163c681"
+        }
+      ]
+    },
+    {
+      "id": "multi-vault",
+      "label": "Shared multi-vault routing",
+      "state": "in_development",
+      "summary": "The routing work requires explicit vault identity, pinned citations and cross-vault denial.",
+      "revision": null,
+      "evidence": [
+        {
+          "role": "tracking",
+          "url": "https://github.com/EMBLEM-NLP/vault-brain/issues/23",
+          "revision": null
+        }
+      ]
+    },
+    {
+      "id": "remote-acceptance",
+      "label": "Hosted read-only access",
+      "state": "blocked",
+      "summary": "The transport pilot awaits authorized staging and verified reads from each client.",
+      "revision": null,
+      "evidence": [
+        {
+          "role": "tracking",
+          "url": "https://github.com/EMBLEM-NLP/vault-brain/pull/65",
+          "revision": null
+        }
+      ]
+    }
+  ],
+  "ecosystem": [
+    {
+      "name": "GitHub Projects MCP",
+      "repository": "EMBLEM-NLP/gh-projects-mcp",
+      "summary": "The pinned source contract declares 61 GitHub Projects tools and their input schemas.",
+      "revision": "de67b82a881043a00cab93cd41957ba8cd982c44",
+      "url": "https://github.com/EMBLEM-NLP/gh-projects-mcp/blob/de67b82a881043a00cab93cd41957ba8cd982c44/contracts/tools.json"
+    }
+  ]
+}
