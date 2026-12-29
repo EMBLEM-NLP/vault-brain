@@ -1,0 +1,37 @@
+name: Preview verified README status
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - README.md
+      - docs/ecosystem-status-input.json
+      - scripts/render-readme-status.py
+      - scripts/test-readme-status.py
+      - .github/workflows/readme-status-preview.yml
+  schedule:
+    - cron: '36 5 * * *'
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test and render authorized public evidence
+        shell: bash
+        run: |
+          python3 -I -B scripts/test-readme-status.py
+          preview="$(mktemp -d "$RUNNER_TEMP/readme-status.XXXXXX")"
+          as_of="$(date -u +%F)"
+          scope=(--repository "$GITHUB_REPOSITORY" --public-repository EMBLEM-NLP/gh-projects-mcp --as-of "$as_of")
+          python3 -I -B scripts/render-readme-status.py "${scope[@]}" --format status > "$preview/status.json"
+          python3 -I -B scripts/render-readme-status.py "${scope[@]}" --format block > "$preview/README-status.md"
+          python3 -I -B scripts/render-readme-status.py "${scope[@]}" --format readme > "$preview/README-preview.md"
+          cd "$preview"
+          sha256sum status.json README-status.md README-preview.md
+          cat status.json
