@@ -1,0 +1,94 @@
+{
+  "5": [
+    "Alpha gate: Fresh install and MCP registration",
+    [],
+    "Start from a clean checkout. Follow PR #3’s documentation, install dependencies and the native SQLite module, index the example vault, then register the local MCP server. Record OS and Node version, tests, and one working query. No existing caches or credentials should be required for the example."
+  ],
+  "6": [
+    "Alpha gate: Cite sources from two different vaults",
+    [
+      5
+    ],
+    "Use one engine with separate manifests for the grandMA2 manual and GitHub documentation vaults. Verify citations back to the correct source and heading for each corpus, plus an out-of-scope question that returns no supported answer. Review the typed-link behavior in PR #2 and record recall@k/MRR against a small baseline."
+  ],
+  "7": [
+    "Alpha gate: Define and test OKF interoperability",
+    [],
+    "Pin the OKF specification version to target. Map Markdown, frontmatter, links, and provenance to the existing vault model. Validate imported fixtures and document what is not supported. Don’t claim compatibility until the fixtures pass."
+  ],
+  "8": [
+    "Alpha gate: Audit memory write-back",
+    [],
+    "Document which writes are permitted. Test input validation, permission boundaries, and audit history. Show how an operator reviews and rolls back an example write before making write-back part of the developer alpha."
+  ],
+  "14": [
+    "Benchmark TypeScript startup, indexing and queries",
+    [],
+    "Generate deterministic 1k and 10k note fixtures. Record hardware, versions, cold load, full and 1% incremental indexing, peak RSS and p50/p95 query latency. Provide a repeatable command and raw results for three runs. Check indexed note counts and ranked IDs."
+  ],
+  "15": [
+    "Compare a Rust prototype with the TypeScript baseline",
+    [
+      14
+    ],
+    "Prototype parsing and SQLite FTS retrieval on the baseline fixtures. Keep production entry points unchanged. Compare output parity, peak memory, latency and packaging costs. Document the evidence for adopting or deferring Rust."
+  ],
+  "17": [
+    "Import authorized documentation into a Markdown vault",
+    [],
+    "Map local HTML headings, relative links and provenance to notes and a manifest. Use synthetic examples only. Test repeat imports, edited pages, removed pages and duplicate titles. Record source version, URL and content hash."
+  ],
+  "18": [
+    "Verify Arena citations and unsupported questions",
+    [
+      6,
+      17
+    ],
+    "Build original fixtures covering slices, edge blending and output alignment. Include at least one ambiguous term shared with another vault. Check exact heading, path and text on five questions and two negative controls. Compare isolated results with #6 and report misses."
+  ],
+  "20": [
+    "Score exact sections, ambiguous links and unanswered queries",
+    [],
+    "Add heading IDs and explicit no-answer expectations to the evaluator. Cover duplicate basenames and missing anchors after PR #2. Test false positives and empty results separately. Report section recall, MRR and unsupported-query rejection with fixtures."
+  ],
+  "21": [
+    "Evaluate hybrid retrieval against lexical search",
+    [
+      20
+    ],
+    "Compare FTS5 with an optional local semantic retriever and rank fusion on the same paraphrases and exact terms. Report per-query rank changes, latency and index size. Preserve lexical fallback and document a go or no-go decision."
+  ],
+  "23": [
+    "Route read requests to two isolated vaults",
+    [
+      6,
+      8
+    ],
+    "Prototype explicit vault IDs over two disposable instances. Preserve source vault and heading on each result. Test duplicate note IDs, unknown vaults, a denied vault and an unavailable backend. Prove writes are unavailable."
+  ],
+  "24": [
+    "Compare direct MCP calls with Cloudflare Code Mode",
+    [
+      23
+    ],
+    "Use a local fixture for a multi-vault search, deduplication and ranking workflow. Use the same read allowlist on both paths. Compare evidence parity, round trips and payload size. Record denial tests and whether an adapter is justified. No cloud deployment."
+  ],
+  "26": [
+    "Define versioned SDK, CLI and MCP contracts",
+    [],
+    "Document inputs, outputs, errors and source identifiers for search, section fetch and graph navigation. Add shared fixture assertions across supported interfaces. Record breaking changes and a compatibility policy."
+  ],
+  "27": [
+    "Validate distribution on a clean machine",
+    [
+      5,
+      26
+    ],
+    "Extend #5 with an install matrix, supported Node versions and native SQLite checks. Test outside the checkout. Verify a local package installs, launches and returns a known citation. Document failed platforms and uninstall steps. Do not publish."
+  ],
+  "28": [
+    "Prepare a dependency-aware queue for engineering subagents",
+    [],
+    "Read the reviewed issue list, skip parents, enforce dependencies and isolate each task. Keep the coordinator responsible for review. Demonstrate a dry run, duplicate prevention, blocked inputs and completion evidence. No automatic merge or closure."
+  ]
+}
