@@ -34,6 +34,37 @@ and read-only stdio MCP from outside the checkout. Run it with public or
 synthetic material. GitHub Actions keeps the installed-package receipt,
 fixture receipt, and tarball SHA-256 even when checks fail.
 
+## Packaged installation
+
+The installed CLI and stdio MCP support Node 20, 22, and 24. Build the package
+with the Node 22 version in the [checkout instructions](../README.md#quick-start).
+The Linux release gate builds with Node 22 and then installs the tarball on
+all three runtime lines. The `index` probe exercises native SQLite and FTS5.
+
+With the selected runtime active, install the tarball in an empty directory
+and copy the bundled sample into a disposable vault:
+
+```sh
+install_dir="$(mktemp -d)"
+npm install --prefix "$install_dir" --omit=dev /absolute/path/to/vault-brain-0.2.0.tgz
+candidate_node="$(command -v node)"
+candidate_cli="$install_dir/node_modules/vault-brain/dist/src/cli.js"
+cp -R "$install_dir/node_modules/vault-brain/examples/sample-vault" "$install_dir/sample"
+"$candidate_node" "$candidate_cli" index "$install_dir/sample"
+codex mcp add vault-brain-rc -- "$candidate_node" "$candidate_cli" serve "$install_dir/sample"
+codex mcp get vault-brain-rc
+```
+
+In Codex, use `search_sections` with `store syntax`, then use `get_note` on
+`key_keyword_store#syntax`. The expected citation is `Keywords/Store.md#syntax`.
+
+To remove the local registration and installed package:
+
+```sh
+codex mcp remove vault-brain-rc
+npm uninstall --prefix "$install_dir" vault-brain
+```
+
 | Exit | Receipt | Meaning |
 | --- | --- | --- |
 | 0 | `pass` | The engine controls, required consumer checks, and fixture checks passed. |

@@ -6,8 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  consumer:
+  installed:
+    name: Installed package (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
     env:
       HUSKY: '0'
     steps:
@@ -15,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - name: Validate the fixture and install the packed candidate
+      - name: Validate the fixture and pack the candidate
         run: |
           receipts="$RUNNER_TEMP/vault-brain-receipts"
           mkdir -p "$receipts"
@@ -25,6 +30,12 @@ jobs:
           tarball="$(find "$RUNNER_TEMP" -maxdepth 1 -name 'vault-brain-*.tgz' -type f)"
           test -f "$tarball"
           (cd "$(dirname "$tarball")" && sha256sum "$(basename "$tarball")") > "$receipts/tarball.sha256"
+          printf '%s\n' "$tarball" > "$RUNNER_TEMP/vault-brain-tarball"
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - name: Install the packed candidate
+        run: |
+          tarball="$(cat "$RUNNER_TEMP/vault-brain-tarball")"
           npm install --prefix "$RUNNER_TEMP/vault-brain-install" --omit=dev --no-audit --no-fund "$tarball"
       - name: Run the installed OKF consumer gate
         run: |
@@ -33,5 +44,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: okf-release-evidence
+          name: okf-release-evidence-node-${{ matrix.node }}
           path: ${{ runner.temp }}/vault-brain-receipts/
+  consumer:
+    runs-on: ubuntu-latest
+    needs: installed
+    if: ${{ always() }}
+    steps:
+      - run: test "$INSTALL_MATRIX_RESULT" = success
+        env:
+          INSTALL_MATRIX_RESULT: ${{ needs.installed.result }}
