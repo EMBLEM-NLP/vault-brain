@@ -166,6 +166,29 @@ See the [execution evidence contract](docs/execution-evidence.md) for arguments,
 artifact meanings, privacy boundaries and the distinction between execution and
 independent verification. Public CI retains evidence for the bundled sample.
 
+## Retrieval benchmark
+
+On 2027-01-01, a local read-only MCP server retrieved four fixed headings
+from two bundled synthetic Markdown notes. Each path used one `k=1` search and
+one `get_note` call per query.
+
+| Retrieval path | Returned UTF-8 bytes | Checks passed |
+| --- | ---: | --- |
+| Note-first with graph context and whole notes | 10,031 | 4/4 expected notes and passages |
+| Section-first with heading citations and passages | 3,564 | 4/4 exact headings and source passages |
+
+Section-first returned 64.47% fewer bytes for these four queries. The two paths
+return different evidence. This measurement covers the text returned by the
+tools on this synthetic fixture.
+
+![Four paired queries returned 10,031 bytes note-first and 3,564 bytes section-first](docs/benchmarks/retrieval-payload-total.svg)
+
+![Paired response sizes in bytes for amber checksum, caption review, asset review and handoff inspection](docs/benchmarks/retrieval-payload-by-query.svg)
+
+[Pinned fixture](https://github.com/EMBLEM-NLP/vault-brain/tree/85bec4479a35a8e6d32ccb28e8f1d1505f09bdfb/examples/tldw-okf) ·
+[Method and exact per-query counts](docs/benchmarks/retrieval-payload.md) ·
+[Machine-readable receipt](docs/benchmarks/retrieval-payload.json)
+
 ## Open Knowledge Format (OKF)
 
 Vault Brain accepts standalone [OKF v0.3](docs/okf-consumer-gate.md) bundles
