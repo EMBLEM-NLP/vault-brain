@@ -13,12 +13,55 @@ the four fixed queries and two synthetic notes from draft PR #74.
 
 [![Dark theme side-by-side chart comparison, retrieval and citation checks, and local Code Mode evidence](comparison-dark.png)](comparison-dark.png)
 
+## Tool-payload tokens by query
+
+These counts use `tiktoken==0.12.0` with the pinned `o200k_base` vocabulary.
+Each recorded MCP tool response text block was counted separately. The totals
+cover eight responses per path over four fixed queries on two synthetic notes.
+[Token receipt](tool-payload-token-receipt.json)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="tool-payload-tokens-dark.svg">
+  <img alt="Note-first and section-first MCP tool-payload token counts for four queries. The exact counts are listed in the table below." src="tool-payload-tokens-light.svg">
+</picture>
+
+| Query | Note-first tokens | Section-first tokens |
+| --- | ---: | ---: |
+| amber checksum | 753 | 309 |
+| caption review result | 752 | 238 |
+| asset review result | 752 | 268 |
+| inspect the handoff | 467 | 270 |
+| **Total** | **2,724** | **1,085** |
+
+The separate no-match query returned zero hits and one tool-payload token on
+each path. The table covers returned tool text. End-to-end model usage uses a
+separate measurement that includes prompts, tool schemas, and every turn.
+
+<details>
+<summary>Reproduce the counts and check the charts</summary>
+
+```sh
+scratch=$(mktemp -d)
+curl -fsS https://raw.githubusercontent.com/EMBLEM-NLP/vault-brain/4880156875602cfa3b87fcb31863e6092b91dd49/docs/benchmarks/retrieval-payload.json \
+  -o "$scratch/retrieval-payload.json"
+python3 -m venv "$scratch/python"
+"$scratch/python/bin/python" -m pip install --only-binary=:all: 'tiktoken==0.12.0'
+TIKTOKEN_CACHE_DIR="$scratch/tokenizer-cache" "$scratch/python/bin/python" -I -B docs/benchmarks/primer-preview/render-tool-payload-tokens.py \
+  "$scratch/retrieval-payload.json" --check
+```
+
+The tokenizer checks the public vocabulary checksum. Counting runs locally on
+the pinned response text.
+
+</details>
+
 ## SVG sources
 
 | Visual | Light | Dark |
 | --- | --- | --- |
 | Total response size | [Light SVG](benchmark-total-primer-light.svg) | [Dark SVG](benchmark-total-primer-dark.svg) |
 | Response size by query | [Light SVG](benchmark-by-query-primer-light.svg) | [Dark SVG](benchmark-by-query-primer-dark.svg) |
+| Tool-payload tokens by query | [Light SVG](tool-payload-tokens-light.svg) | [Dark SVG](tool-payload-tokens-dark.svg) |
 | Retrieval and citation checks | [Light SVG](retrieval-citation-checks-light.svg) | [Dark SVG](retrieval-citation-checks-dark.svg) |
 | Local Code Mode evidence | [Light SVG](local-code-mode-evidence-light.svg) | [Dark SVG](local-code-mode-evidence-dark.svg) |
 

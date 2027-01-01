@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="368" viewBox="0 0 384 368" role="img" aria-labelledby="title desc">
+<title id="title">Tool-payload tokens by query</title>
+<desc id="desc">amber checksum. Note-first 753 tokens. Section-first 309 tokens. caption review result. Note-first 752 tokens. Section-first 238 tokens. asset review result. Note-first 752 tokens. Section-first 268 tokens. inspect the handoff. Note-first 467 tokens. Section-first 270 tokens. Counts use o200k_base on returned MCP text.</desc>
+<style>.surface{fill:#ffffff;stroke:#d1d9e0}.foreground{fill:#1f2328}.muted{fill:#59636e}.grid{stroke:#e5eaf0}.axis{stroke:#d1d9e0}.note{fill:#0969da}.section{fill:#1a7f37}.panel{fill:#f6f8fa}</style>
+<rect x="0.5" y="0.5" width="383" height="367" rx="6" class="surface"/>
+<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Noto Sans, Helvetica, Arial, sans-serif">
+<text x="16" y="29" class="foreground" font-size="18" font-weight="600" text-anchor="start">Tool-payload tokens by query</text>
+<text x="16" y="50" class="muted" font-size="12" font-weight="400" text-anchor="start">o200k_base | 4 queries on 2 synthetic notes</text>
+<rect x="16" y="67" width="10" height="10" rx="3" class="note"/>
+<text x="32" y="77" class="foreground" font-size="12" font-weight="600" text-anchor="start">Note-first</text>
+<rect x="134" y="67" width="10" height="10" rx="3" class="section"/>
+<text x="150" y="77" class="foreground" font-size="12" font-weight="600" text-anchor="start">Section-first</text>
+<path d="M17 112v32" class="grid"/>
+<path d="M92 112v32" class="grid"/>
+<path d="M168 112v32" class="grid"/>
+<path d="M244 112v32" class="grid"/>
+<path d="M320 112v32" class="grid"/>
+<text x="17" y="106" class="foreground" font-size="13" font-weight="600" text-anchor="start">amber checksum</text>
+<rect x="17" y="114" width="285" height="11" rx="3" class="note"/>
+<text x="308" y="124" class="foreground" font-size="12" font-weight="600" text-anchor="start">753</text>
+<rect x="17" y="130" width="117" height="11" rx="3" class="section"/>
+<text x="140" y="140" class="foreground" font-size="12" font-weight="600" text-anchor="start">309</text>
+<path d="M17 170v32" class="grid"/>
+<path d="M92 170v32" class="grid"/>
+<path d="M168 170v32" class="grid"/>
+<path d="M244 170v32" class="grid"/>
+<path d="M320 170v32" class="grid"/>
+<text x="17" y="164" class="foreground" font-size="13" font-weight="600" text-anchor="start">caption review result</text>
+<rect x="17" y="172" width="284" height="11" rx="3" class="note"/>
+<text x="307" y="182" class="foreground" font-size="12" font-weight="600" text-anchor="start">752</text>
+<rect x="17" y="188" width="90" height="11" rx="3" class="section"/>
+<text x="113" y="198" class="foreground" font-size="12" font-weight="600" text-anchor="start">238</text>
+<path d="M17 228v32" class="grid"/>
+<path d="M92 228v32" class="grid"/>
+<path d="M168 228v32" class="grid"/>
+<path d="M244 228v32" class="grid"/>
+<path d="M320 228v32" class="grid"/>
+<text x="17" y="222" class="foreground" font-size="13" font-weight="600" text-anchor="start">asset review result</text>
+<rect x="17" y="230" width="284" height="11" rx="3" class="note"/>
+<text x="307" y="240" class="foreground" font-size="12" font-weight="600" text-anchor="start">752</text>
+<rect x="17" y="246" width="101" height="11" rx="3" class="section"/>
+<text x="124" y="256" class="foreground" font-size="12" font-weight="600" text-anchor="start">268</text>
+<path d="M17 286v32" class="grid"/>
+<path d="M92 286v32" class="grid"/>
+<path d="M168 286v32" class="grid"/>
+<path d="M244 286v32" class="grid"/>
+<path d="M320 286v32" class="grid"/>
+<text x="17" y="280" class="foreground" font-size="13" font-weight="600" text-anchor="start">inspect the handoff</text>
+<rect x="17" y="288" width="176" height="11" rx="3" class="note"/>
+<text x="199" y="298" class="foreground" font-size="12" font-weight="600" text-anchor="start">467</text>
+<rect x="17" y="304" width="102" height="11" rx="3" class="section"/>
+<text x="125" y="314" class="foreground" font-size="12" font-weight="600" text-anchor="start">270</text>
+<path d="M17 318h303" class="axis"/>
+<text x="17" y="334" class="muted" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<text x="92" y="334" class="muted" font-size="11" font-weight="400" text-anchor="middle">200</text>
+<text x="168" y="334" class="muted" font-size="11" font-weight="400" text-anchor="middle">400</text>
+<text x="244" y="334" class="muted" font-size="11" font-weight="400" text-anchor="middle">600</text>
+<text x="320" y="334" class="muted" font-size="11" font-weight="400" text-anchor="middle">800</text>
+<text x="192" y="354" class="muted" font-size="12" font-weight="400" text-anchor="middle">Returned MCP tool-text tokens</text>
+</g>
+</svg>
