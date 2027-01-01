@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "sourceReceipt": {
+    "revision": "4880156875602cfa3b87fcb31863e6092b91dd49",
+    "path": "docs/benchmarks/retrieval-payload.json",
+    "sha256": "138a0d4ee8982d7d75d98c444771a3daf1084a6b2cdf68a43bea33c7d425be62"
+  },
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.12.0",
+    "encoding": "o200k_base",
+    "vocabularyUrl": "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken",
+    "vocabularySha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+    "operation": "encode_ordinary"
+  },
+  "measurement": "Tokenize each exact MCP tool response text block separately, then sum by query and path.",
+  "corpus": {
+    "indexedNotes": 2,
+    "queries": 4
+  },
+  "queries": [
+    {
+      "query": "amber checksum",
+      "noteFirst": {
+        "tokens": 753,
+        "responses": [
+          {
+            "tool": "search_with_context",
+            "textSha256": "e3489e40c32b4574549439a28cc7e453a37cf39e540360fdfa09a6a148b68829",
+            "tokens": 171
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "0d2bfc4590aad60fe7e08422ee88d19f63f1b5e0a8dc19d819db37b5260fe969",
+            "tokens": 582
+          }
+        ]
+      },
+      "sectionFirst": {
+        "tokens": 309,
+        "responses": [
+          {
+            "tool": "search_sections",
+            "textSha256": "c9392e727f71d64249f46bfb2a85ca55580aa898cd888688c685d7c7b36ab674",
+            "tokens": 133
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "0bc3a670b71ade8c0979455459e42dbda2d6545f9d095edcc334c564bddc9667",
+            "tokens": 176
+          }
+        ]
+      }
+    },
+    {
+      "query": "caption review result",
+      "noteFirst": {
+        "tokens": 752,
+        "responses": [
+          {
+            "tool": "search_with_context",
+            "textSha256": "04efb5e48a23b25ccdba918433784455685dce0d357d9fa7221822b040445f8e",
+            "tokens": 170
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "0d2bfc4590aad60fe7e08422ee88d19f63f1b5e0a8dc19d819db37b5260fe969",
+            "tokens": 582
+          }
+        ]
+      },
+      "sectionFirst": {
+        "tokens": 238,
+        "responses": [
+          {
+            "tool": "search_sections",
+            "textSha256": "09f1f0c3321550e8eed06c97b108c9f6ce121ef02c990aede25caee5f393ca74",
+            "tokens": 122
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "d20e870f12b856a289e9ae480cbab69d8e6f3c72cd7434470ab362d34b5d0dc0",
+            "tokens": 116
+          }
+        ]
+      }
+    },
+    {
+      "query": "asset review result",
+      "noteFirst": {
+        "tokens": 752,
+        "responses": [
+          {
+            "tool": "search_with_context",
+            "textSha256": "228ec3625c78f4fe05131cfc1d22bd6b3ae39b3365ec00d4aab5fb5e06d4d84c",
+            "tokens": 170
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "0d2bfc4590aad60fe7e08422ee88d19f63f1b5e0a8dc19d819db37b5260fe969",
+            "tokens": 582
+          }
+        ]
+      },
+      "sectionFirst": {
+        "tokens": 268,
+        "responses": [
+          {
+            "tool": "search_sections",
+            "textSha256": "d014d438d40d331b083e1755264b97daf6ca3d82b9c65f1aaa4866a9825cd6de",
+            "tokens": 126
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "19a0ae2c34acff434219d680b923c2279a46bb33c60a3c62e7ce309a0d7a378b",
+            "tokens": 142
+          }
+        ]
+      }
+    },
+    {
+      "query": "inspect the handoff",
+      "noteFirst": {
+        "tokens": 467,
+        "responses": [
+          {
+            "tool": "search_with_context",
+            "textSha256": "e249c79f29d63ae66a6b19d0083b7870cc19a58a88e306db6ff9338ac565f9e5",
+            "tokens": 153
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "a6bf86b2d7409c6eb81fcc78ddcc23f9973618a4e452223c2ad0a1c9c70bfc48",
+            "tokens": 314
+          }
+        ]
+      },
+      "sectionFirst": {
+        "tokens": 270,
+        "responses": [
+          {
+            "tool": "search_sections",
+            "textSha256": "aebfee33c114bb0183a9fecee54e98b1ac7fd7f01d0c04e25934dbc56e93e7d2",
+            "tokens": 138
+          },
+          {
+            "tool": "get_note",
+            "textSha256": "e44ae7c331c2ef1c1e275939455b0a7a215689ecae99172c581ca642ea80db62",
+            "tokens": 132
+          }
+        ]
+      }
+    }
+  ],
+  "noMatchControl": {
+    "query": "qzxphantomexport92741",
+    "hitsPerPath": 0,
+    "includedInTotals": false,
+    "responses": [
+      {
+        "tool": "search_with_context",
+        "textSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tokens": 1
+      },
+      {
+        "tool": "search_sections",
+        "textSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "tokens": 1
+      }
+    ]
+  },
+  "totals": {
+    "responsesPerPath": 8,
+    "noteFirstTokens": 2724,
+    "sectionFirstTokens": 1085
+  }
+}

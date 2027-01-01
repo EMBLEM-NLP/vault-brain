@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="194" viewBox="0 0 384 194" role="img" aria-labelledby="title desc">
+<title id="title">Total MCP response size</title>
+<desc id="desc">All queries. Note-first 10,031 bytes, section-first 3,564 bytes.</desc>
+<style>.surface{fill:#ffffff;stroke:#d1d9e0}.foreground{fill:#1f2328}.muted{fill:#59636e}.grid{stroke:#e5eaf0}.axis{stroke:#d1d9e0}.note{fill:#0969da}.section{fill:#1a7f37}.panel{fill:#f6f8fa}</style>
+<rect x="0.5" y="0.5" width="383" height="193" rx="6" class="surface"/>
+<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Noto Sans, Helvetica, Arial, sans-serif">
+<text x="16" y="29" class="foreground" font-size="18" font-weight="600" text-anchor="start">Total MCP response size</text>
+<text x="16" y="50" class="muted" font-size="12" font-weight="400" text-anchor="start">4 paired queries on 2 synthetic notes  |  2027-01-01</text>
+<rect x="16" y="67" width="10" height="10" rx="2" class="note"/>
+<text x="32" y="77" class="foreground" font-size="12" font-weight="600" text-anchor="start">Note-first</text>
+<rect x="134" y="67" width="10" height="10" rx="2" class="section"/>
+<text x="150" y="77" class="foreground" font-size="12" font-weight="600" text-anchor="start">Section-first</text>
+<path d="M17 112v32" class="grid"/>
+<path d="M118 112v32" class="grid"/>
+<path d="M219 112v32" class="grid"/>
+<path d="M320 112v32" class="grid"/>
+<text x="17" y="106" class="foreground" font-size="13" font-weight="600" text-anchor="start">All queries</text>
+<rect x="17" y="114" width="202" height="11" rx="3" class="note"/>
+<text x="225" y="124" class="foreground" font-size="12" font-weight="600" text-anchor="start">10,031</text>
+<rect x="17" y="130" width="71" height="11" rx="3" class="section"/>
+<text x="94" y="140" class="foreground" font-size="12" font-weight="600" text-anchor="start">3,564</text>
+<path d="M17 144h303" class="axis"/>
+<text x="17" y="160" class="muted" font-size="11" font-weight="400" text-anchor="middle">0</text>
+<text x="118" y="160" class="muted" font-size="11" font-weight="400" text-anchor="middle">5,000</text>
+<text x="219" y="160" class="muted" font-size="11" font-weight="400" text-anchor="middle">10,000</text>
+<text x="320" y="160" class="muted" font-size="11" font-weight="400" text-anchor="middle">15,000</text>
+<text x="192" y="180" class="muted" font-size="12" font-weight="400" text-anchor="middle">Returned MCP tool text (UTF-8 bytes)</text>
+</g>
+</svg>
